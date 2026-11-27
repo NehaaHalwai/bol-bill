@@ -77,3 +77,52 @@ function say(t, lang) {
   speechSynthesis.cancel();
   speechSynthesis.speak(u);
 }
+
+// Live mic level + ambient-noise estimate (browser noise suppression ON). Used to warn the user in noisy shops.
+let MET;
+async function startMeter(onLvl) {
+  try {
+    const st = await navigator.mediaDevices.getUserMedia({
+      audio: {
+        noiseSuppression: true,
+        echoCancellation: true,
+        autoGainControl: true,
+      },
+    });
+    const ac = new (window.AudioContext || window.webkitAudioContext)(),
+      an = ac.createAnalyser();
+    an.fftSize = 1024;
+    ac.createMediaStreamSource(st).connect(an);
+    const buf = new Uint8Array(an.fftSize),
+      hist = [];
+    let raf;
+    const tick = () => {
+      an.getByteTimeDomainData(buf);
+      let sum = 0;
+      for (const v of buf) {
+        const d = (v - 128) / 128;
+        sum += d * d;
+      }
+      hist.push(Math.sqrt(sum / buf.length));
+      if (hist.length > 90) hist.shift();
+      const sorted = [...hist].sort((a, b) => a - b);
+      onLvl(
+        hist[hist.length - 1],
+        sorted[Math.floor(sorted.length * 0.2)] || 0,
+      );
+      raf = requestAnimationFrame(tick);
+    };
+    tick();
+    MET = () => {
+      cancelAnimationFrame(raf);
+      st.getTracks().forEach((t) => t.stop());
+      ac.close();
+    };
+  } catch (e) {}
+}
+function stopMeter() {
+  if (MET) {
+    MET();
+    MET = null;
+  }
+}

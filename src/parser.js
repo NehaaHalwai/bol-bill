@@ -5,7 +5,13 @@ const cap = (s) =>
     .map((w) => (w == "ji" ? w : w.charAt(0).toUpperCase() + w.slice(1)))
     .join(" ");
 function parse(raw) {
-  const t = normNums(raw.toLowerCase().replace(/[,₹]/g, "").trim());
+  const t = normNums(
+    raw
+      .toLowerCase()
+      .replace(/[,₹]/g, "")
+      .replace(/[:;!?"]|\.(?!\d)/g, " ")
+      .trim(),
+  );
   const n = (r) => {
     const m = t.match(r);
     return m ? +m[1] : null;

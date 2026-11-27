@@ -18,7 +18,7 @@ const SHOPS = [
   "Pawar Mechanics",
 ];
 const LN = { hi: "हिंदी", mr: "मराठी", en: "Hinglish" };
-const AVC = ["#1d4ed8", "#0f766e", "#b45309", "#be123c", "#4d7c0f"];
+const AVC = ["#7A1F2B", "#2F6B4A", "#9A6B00", "#3B4A6B", "#6B3E75"];
 const ERR = {
   "no-speech": "Kuch sunai nahi diya. Mic ke paas bolo.",
   network: "Internet chahiye. Chrome ki voice service online chalti hai.",
@@ -70,7 +70,7 @@ function setLang(l) {
 }
 function nav() {
   const a = (k) =>
-    (k == "home" && ["home", "confirm", "bill"].includes(S.scr)) ||
+    (k == "home" && ["home", "confirm", "bill", "quick"].includes(S.scr)) ||
     S.scr == k ||
     (k == "khata" && S.scr == "cust")
       ? "on"
@@ -95,6 +95,7 @@ function draw() {
     khata: vKhata,
     kamai: vKamai,
     cust: vCust,
+    quick: vQuick,
   }[S.scr];
   root.innerHTML = S.scr == "lang" ? f() : nav() + `<main>${f()}</main>`;
   if (prev != S.scr) {
@@ -105,32 +106,117 @@ function draw() {
 function vLang() {
   return `<div class=welcome><div class=logo big><i>बि</i>Bol-Bill</div><h1>Bolo. Bill ban gaya.</h1><p class=mut>Apni bhasha chuno</p>${["hi", "mr", "en"].map((l) => `<button class="lang" onclick="setLang('${l}')">${LN[l]}<span>›</span></button>`).join("")}</div>`;
 }
+const numFrom = (v) => {
+  const x = normNums(deva(String(v).toLowerCase()).replace(/[,₹]/g, "")),
+    m = x.match(/\d+(\.\d+)?/);
+  return m ? +m[0] : 0;
+};
+let sayT;
+function flowCard() {
+  const v = (S.say || "").replace(/</g, "&lt;");
+  return `<section class=card><h3>Wispr Flow se bolo</h3><textarea id=say class=inp rows=3 placeholder="Is box me click karo, Wispr Flow dabao aur bolo: Ramesh ji ke ghar wiring labour 3500 material 1200 GST nahi" oninput="sayIn(this.value)" onkeydown="sayKey(event)">${v}</textarea><button class=btn onclick="sayGo()">Bill banao</button><small class=mut>Wispr Flow ho to wahi use karo, woh sabse sahi sunta hai. Bina Flow ke neeche mic dabao.</small></section>`;
+}
+function sayIn(v) {
+  S.say = v;
+  clearTimeout(sayT);
+  if (v.length >= 8 && /\d|hazaar|hajar|sau/i.test(v))
+    sayT = setTimeout(sayGo, 2200);
+}
+function sayKey(e) {
+  if (e.key == "Enter" && !e.shiftKey) {
+    e.preventDefault();
+    sayGo();
+  }
+}
+function sayGo() {
+  clearTimeout(sayT);
+  const v = (S.say || "").trim();
+  if (v.length > 3) {
+    S.say = "";
+    handle(v);
+  }
+}
+function custRows() {
+  const cs = names()
+    .map((n) => ({
+      n,
+      q: pend(n),
+      t: Math.max(...D.bills.filter((b) => b.name == n).map((b) => b.ts)),
+    }))
+    .sort((a, b) => b.q - a.q || b.t - a.t);
+  const f = S.f || "all",
+    qq = (S.q || "").toLowerCase();
+  const list = cs.filter(
+    (c) =>
+      (f == "due" ? c.q > 0 : f == "clear" ? c.q == 0 : true) &&
+      c.n.toLowerCase().includes(qq),
+  );
+  if (!cs.length)
+    return `<div class=empty><p>Abhi koi bill nahi hai</p><small>Neeche Bolo dabao aur pehla bill banao.</small></div>`;
+  if (!list.length)
+    return `<div class=empty><small>Koi grahak nahi mila</small></div>`;
+  return list
+    .map(
+      (c) =>
+        `<div class="li tap" onclick="go('cust',{name:'${c.n}'})">${av(c.n)}<div class=gr><b>${c.n}</b><small>${D.bills.filter((b) => b.name == c.n).length} bill</small></div><div class=am><b class="${c.q ? "r" : "g"}">${c.q ? rs(c.q) : "Clear"}</b></div></div>`,
+    )
+    .join("");
+}
 function vHome() {
-  const all = [...D.bills].sort((a, b) => b.ts - a.ts);
-  const n = new Set(D.bills.filter((b) => b.total > b.paid).map((b) => b.name))
-    .size;
-  const rec = all.length
-    ? `<section class=card><h3>Pichle bill</h3>${all.slice(0, 6).map(li).join("")}</section>`
-    : `<section class="card empty"><h3>Pichle bill</h3><p><b>Abhi koi bill nahi hai</b></p><small>Bolo dabao aur pehla bill banao. Bill yahin dikhenge.</small></section>`;
-  const first = names()[0];
+  const n = names().filter((x) => pend(x) > 0).length,
+    first = names()[0];
   window.CH = PH.slice(0, 2).concat(
     first ? [`${first} ka kitna baaki hai`, "Is hafte kitna kamaya"] : [],
   );
-  return `<header class=top><div><small>Namaste</small><h1>${D.shop}</h1></div><button class=pillb onclick="D.lang=null;go('lang')">${LN[D.lang]}</button></header>
-  <div class=grid><div><section class=hero><small>Total baaki</small><div class=amt>${rs(pend())}</div><small>${n ? n + " grahak se" : "Abhi koi udhaar nahi"}</small></section>
-  <section class="card mc"><button class="mic ${S.live ? "on" : ""}" onclick="mic()" aria-label="Bolo">${ic.mic}</button><p class=lbl>${S.live ? "Sun raha hoon… poora bolo" : "Dabao aur bolo"}</p>
-  <p class=st>${S.msg || "Jaise: Ramesh ji ke ghar wiring labour 3500 material 1200 GST nahi"}</p><small class=mut>${S.live ? "Bolke ruk jao ya mic dobara dabao" : "Mic nahi chal raha? Phrase dabao:"}</small>
-  <div class=chips>${CH.map((p, i) => `<button class=chip onclick="handle(CH[${i}])">${p}</button>`).join("")}</div></section></div>
-  <div>${rec}<section class=card><h3>Dukaan ka naam</h3><div class=chips>${SHOPS.map((s) => `<button class="chip ${s == D.shop ? "sel" : ""}" onclick="D.shop='${s}';save();draw()">${s}</button>`).join("")}</div></section></div></div>`;
+  const ft = [
+    ["all", "Sab"],
+    ["due", "Baaki"],
+    ["clear", "Clear"],
+  ]
+    .map(
+      (x) =>
+        `<button class="${(S.f || "all") == x[0] ? "on" : ""}" onclick="S.f='${x[0]}';draw()">${x[1]}</button>`,
+    )
+    .join("");
+  const sheet = S.sheet
+    ? `<div class=scrim onclick="closeSheet()"></div><section class=sheet><div class=grab></div>${flowCard()}<div class=or><span>ya</span></div>
+  <button class="mic ${S.live ? "on" : ""}" onclick="mic()" aria-label="Bolo">${ic.mic}</button><p class=lbl>${S.live ? "Sun raha hoon… poora bolo" : "Mic dabao aur bolo"}</p><div class=meter><i id=lvl></i></div>
+  <p id=noise class=noise hidden>Shor zyada hai. Mic ke paas bolo, Wispr Flow box ya "Bina bole bill" use karo.</p><p class=st>${S.msg || ""}</p>
+  <div class=chips>${CH.map((p, i) => `<button class=chip onclick="handle(CH[${i}])">${p}</button>`).join("")}</div>
+  <button class="btn out" onclick="go('quick')">Bina bole bill banao</button><button class="btn ghost" onclick="closeSheet()">Band karo</button></section>`
+    : "";
+  return `<div class=narrow style="max-width:600px"><header class=top><div><small>Namaste</small><h1>${D.shop}</h1></div><button class=pillb onclick="D.lang=null;go('lang')">${LN[D.lang]}</button></header>
+  <section class=hero><small>Total baaki</small><div class=amt>${rs(pend())}</div><small>${n ? n + " grahak se" : "Abhi koi udhaar nahi"}</small></section>
+  <input class=srch placeholder="Grahak dhundo" value="${(S.q || "").replace(/"/g, "")}" oninput="S.q=this.value;document.getElementById('cl').innerHTML=custRows()"><div class=ftabs>${ft}</div>
+  <section class=card id=cl style="padding:4px 14px">${custRows()}</section>
+  <details class=card><summary>Dukaan ka naam badlo</summary><div class=chips>${SHOPS.map((s) => `<button class="chip ${s == D.shop ? "sel" : ""}" onclick="D.shop='${s}';save();draw()">${s}</button>`).join("")}</div></details></div>
+  <button class=fab onclick="openSheet()">${ic.mic}<span>Bolo</span></button>${sheet}`;
 }
 let idle,
   heard = "";
+function openSheet() {
+  S.sheet = 1;
+  S.msg = "";
+  draw();
+}
+function closeSheet() {
+  stopMic();
+  S.sheet = 0;
+  S.live = 0;
+  draw();
+}
 function mic() {
   if (S.live) return stopMic();
   heard = "";
   S.live = 1;
   S.msg = "";
   draw();
+  startMeter((r, fl) => {
+    const l = document.getElementById("lvl"),
+      z = document.getElementById("noise");
+    if (l) l.style.width = Math.min(100, r * 420) + "%";
+    if (z) z.hidden = !(fl > 0.035);
+  });
   listen(
     D.lang,
     (t) => {
@@ -142,12 +228,14 @@ function mic() {
     },
     (e) => {
       clearTimeout(idle);
+      stopMeter();
       S.live = 0;
       S.msg = ERR[e] || "Awaaz saaf nahi aayi, dobara bolo.";
       draw();
     },
     () => {
       clearTimeout(idle);
+      stopMeter();
       if (!S.live) return;
       S.live = 0;
       heard.length < 4 ? fail(heard) : handle(heard);
@@ -157,16 +245,76 @@ function mic() {
 function stopMic() {
   clearTimeout(idle);
   stopListen();
+  stopMeter();
 }
 function fail(heard) {
   fails++;
+  S.say = heard || S.say || "";
   S.live = 0;
   S.scr = "home";
+  S.sheet = 1;
   S.msg =
     (heard ? `Suna: “${heard}”. ` : "") +
     "Poora nahi suna. Ek saath bolo: Ramesh ji ke ghar wiring labour 3500 material 1200";
   say("Dobara bolo, poora nahi suna", D.lang);
   draw();
+}
+function vQuick() {
+  const q = S.qk || (S.qk = { name: "", job: "Kaam", amt: "" }),
+    jobs = ["Wiring", "Fitting", "Repair", "Material", "Installation"];
+  return (
+    head("Bina bole bill", "Shor me bhi chalega") +
+    `<div class=narrow><section class=card><h3>Grahak</h3><div class=chips>${names()
+      .slice(0, 8)
+      .map(
+        (n) =>
+          `<button class="chip ${q.name == n ? "sel" : ""}" onclick="S.qk.name='${n}';draw()">${n}</button>`,
+      )
+      .join("")}</div>
+  <input class=inp placeholder="Ya naya naam likho" value="${q.name}" oninput="S.qk.name=this.value"></section>
+  <section class=card><h3>Kaam</h3><div class=chips>${jobs.map((j) => `<button class="chip ${q.job == j ? "sel" : ""}" onclick="S.qk.job='${j}';draw()">${j}</button>`).join("")}</div></section>
+  <section class=card><h3>Amount</h3><div class=amt style="color:var(--ink)">${q.amt ? rs(q.amt) : "₹0"}</div><div class=pad>${[1, 2, 3, 4, 5, 6, 7, 8, 9, "00", 0, "⌫"].map((k) => `<button onclick="padk('${k}')">${k}</button>`).join("")}</div></section>
+  <button class="btn grn" onclick="quickGo()">Aage badho</button><button class="btn ghost" onclick="go('home')">Cancel</button></div>`
+  );
+}
+function padk(k) {
+  const q = S.qk;
+  q.amt =
+    k == "⌫" ? q.amt.slice(0, -1) : (q.amt + k).replace(/^0+/, "").slice(0, 7);
+  draw();
+}
+function quickGo() {
+  const q = S.qk,
+    a = +q.amt;
+  if (!q.name.trim() || !a) return;
+  go("confirm", {
+    p: {
+      name: cap(q.name.trim().toLowerCase()),
+      job: q.job,
+      items: [{ n: q.job, a }],
+      gst: 0,
+      total: a,
+      paid: null,
+    },
+    ask: 0,
+    raw: "",
+  });
+}
+function statement(n) {
+  const bs = D.bills.filter((b) => b.name == n).sort((a, b) => a.ts - b.ts);
+  const t =
+    `${D.shop}\nHisab: ${n}\n` +
+    bs
+      .map(
+        (b) =>
+          `#${b.no} ${b.date} ${b.job}: ${rs(b.total)}${b.paid < b.total ? " (baaki " + rs(b.total - b.paid) + ")" : " ✓"}`,
+      )
+      .join("\n") +
+    `\nKul baaki: ${rs(pend(n))}`;
+  window.open(
+    `https://wa.me/${(bs.find((b) => b.phone) || {}).phone || ""}?text=${encodeURIComponent(t)}`,
+    "_blank",
+  );
 }
 function ans(m) {
   S.scr = "home";
@@ -233,7 +381,7 @@ const toItems = (p) => {
 function editor(title, fields, save, dict) {
   return (
     head(title, "Likho ya bolo") +
-    `<div class=narrow><section class=card>${fields}<div class=two>${dict ? `<button class="btn out" onclick="${dict}">${ic.mic} Bolke bharo</button>` : ""}<button class="btn gr" style="${dict ? "" : "grid-column:1/3"}" onclick="${save}">Save</button></div><p class=st>${S.msg}</p></section><button class="btn ghost" onclick="S.edit=null;S.msg='';draw()">Wapas</button></div>`
+    `<div class=narrow><section class=card>${fields}<div class=two>${dict ? `<button class="btn out" onclick="${dict}">${ic.mic} Bolke bharo</button>` : ""}<button class="btn grn" style="${dict ? "" : "grid-column:1/3"}" onclick="${save}">Save</button></div><p class=st>${S.msg}</p></section><button class="btn ghost" onclick="S.edit=null;S.msg='';draw()">Wapas</button></div>`
   );
 }
 function vConfirm() {
@@ -249,7 +397,7 @@ function vConfirm() {
   if (S.edit == "paid")
     return editor(
       "Kitna mila",
-      `<input id=ed class=inp type=number inputmode=numeric value="${p.paid > 0 ? p.paid : ""}">`,
+      `<input id=ed class=inp type=text inputmode=numeric value="${p.paid > 0 ? p.paid : ""}">`,
       "savePaid()",
       "",
     );
@@ -257,7 +405,7 @@ function vConfirm() {
     const it = S.ei >= 0 ? p.items[S.ei] : { n: "", a: "" };
     return editor(
       S.ei >= 0 ? "Item badlo" : "Naya item jodo",
-      `<input id=en class=inp type=text placeholder="Item ka naam" value="${it.n}"><input id=ea class=inp type=number inputmode=numeric placeholder="Amount ₹" value="${it.a}">`,
+      `<input id=en class=inp type=text placeholder="Item ka naam" value="${it.n}"><input id=ea class=inp type=text inputmode=numeric placeholder="Amount ₹" value="${it.a}">`,
       "saveItem()",
       "dictItem()",
     );
@@ -277,8 +425,8 @@ function vConfirm() {
     ? `<p class=q>${p.name ? "Kya yeh grahak hai?" : "Kiska bill hai?"}</p><div class=chips>${cands.map((n) => `<button class=chip onclick="S.p.name='${n}';draw()">${n}</button>`).join("")}</div>`
     : "";
   const act = S.ask
-    ? `<p class=q>Paisa mil gaya?</p><div class=two><button class="btn gr" onclick="pay('f')">Mil gaya</button><button class="btn rd" onclick="pay('n')">Nahi mila</button></div><button class="btn out" onclick="pay('h')">Aadha mila</button>`
-    : `<button class="btn gr" ${p.name && p.total ? "" : "disabled"} onclick="ok()">${S.editNo ? "Save karo" : "Haan, sahi hai"}</button>`;
+    ? `<p class=q>Paisa mil gaya?</p><div class=two><button class="btn grn" onclick="pay('f')">Mil gaya</button><button class="btn rd" onclick="pay('n')">Nahi mila</button></div><button class="btn out" onclick="pay('h')">Aadha mila</button>`
+    : `<button class="btn grn" ${p.name && p.total ? "" : "disabled"} onclick="ok()">${S.editNo ? "Save karo" : "Haan, sahi hai"}</button>`;
   const del = S.editNo
     ? `<button class="btn out rdt" onclick="delBill()">Bill delete karo</button>`
     : "";
@@ -347,14 +495,14 @@ function saveName() {
   draw();
 }
 function savePaid() {
-  S.p.paid = Math.max(0, +document.getElementById("ed").value || 0);
+  S.p.paid = numFrom(document.getElementById("ed").value);
   S.edit = null;
   draw();
 }
 function saveItem() {
   const p = S.p,
     n = document.getElementById("en").value.trim() || "Item",
-    a = Math.max(0, +document.getElementById("ea").value || 0);
+    a = numFrom(document.getElementById("ea").value);
   if (S.ei >= 0) p.items[S.ei] = { n, a };
   else p.items.push({ n, a });
   p.total = tot(p);
@@ -432,7 +580,7 @@ function vBill() {
     `<div class=narrow><section class="card bill"><h3>${D.shop}</h3>${kv("Tarikh", b.date)}${kv("Grahak", b.name)}${(b.items || [{ n: b.job, a: b.total }]).map((i) => kv(i.n, rs(i.a))).join("")}${kv("Total", rs(b.total), "tot")}${kv("Mila", rs(b.paid), "g")}
   <div class="stamp ${done ? "g" : "r"}">${done ? "PAID" : "BAAKI " + rs(b.total - b.paid)}</div></section>
   <section class=card><h3>Grahak ka WhatsApp number</h3><input class=inp type=tel inputmode=numeric maxlength=13 placeholder="10 digit number" value="${(b.phone || "").replace(/^91/, "")}" oninput="setPhone(this.value)"><small class=mut>Number nahi doge to WhatsApp me contact khud chunna padega.</small></section>
-  <button class="btn gr" onclick="wa()">${ic.send} WhatsApp pe bhejo</button><div class=two><button class="btn out" onclick="shareBill()">Share</button><button class="btn out" onclick="copyBill()">Copy</button></div>
+  <button class="btn grn" onclick="wa()">${ic.send} WhatsApp pe bhejo</button><div class=two><button class="btn out" onclick="shareBill()">Share</button><button class="btn out" onclick="copyBill()">Copy</button></div>
   <button class="btn out" onclick="window.print()">${ic.dl} PDF download</button><button class="btn ghost" onclick="go('home')">Naya bill</button></div>`
   );
 }
@@ -497,7 +645,7 @@ function payBill(no) {
     rem = b.total - b.paid,
     v = prompt("Kitna paisa mila? (baaki " + rs(rem) + ")", rem);
   if (v === null) return;
-  b.paid += Math.max(0, Math.min(+v || 0, rem));
+  b.paid += Math.max(0, Math.min(numFrom(v), rem));
   save();
   draw();
 }
@@ -533,16 +681,16 @@ function vCust() {
     bs = D.bills.filter((b) => b.name == n).sort((a, b) => b.ts - a.ts),
     q = pend(n);
   return `<header class=top><div><small>Khata</small><h1>${n}</h1></div><button class=pillb onclick="go('khata')">‹ Wapas</button></header><div class=narrow><section class=hero><small>Baaki</small><div class=amt>${rs(q)}</div></section>
-  ${q ? `<div class=two><button class="btn out sm" onclick="remind('${n}')">Yaad dilao</button><button class="btn gr sm" onclick="paid('${n}')">Sab clear karo</button></div>` : ""}
+  ${q ? `<div class=two><button class="btn out sm" onclick="remind('${n}')">Yaad dilao</button><button class="btn grn sm" onclick="paid('${n}')">Sab clear karo</button></div>` : ""}
   ${bs
     .map(
       (
         b,
       ) => `<section class=card><div class=li><div class=gr><b>${b.job}</b><small>Bill #${b.no} · ${b.date}</small></div><div class=am><b>${rs(b.total)}</b>${pill(b)}</div></div>
-  <div class=three><button class="btn out sm" onclick="editBillNo(${b.no})">Badlo</button>${b.paid < b.total ? `<button class="btn gr sm" onclick="payBill(${b.no})">Paisa mila</button>` : `<button class="btn out sm" onclick="viewBill(${b.no})">Dekho</button>`}<button class="btn out sm rdt" onclick="delBill(${b.no})">Delete</button></div></section>`,
+  <div class=three><button class="btn out sm" onclick="editBillNo(${b.no})">Badlo</button>${b.paid < b.total ? `<button class="btn grn sm" onclick="payBill(${b.no})">Paisa mila</button>` : `<button class="btn out sm" onclick="viewBill(${b.no})">Dekho</button>`}<button class="btn out sm rdt" onclick="delBill(${b.no})">Delete</button></div></section>`,
     )
     .join("")}
-  <button class=btn onclick="go('home')">+ Naya bill</button></div>`;
+  <button class="btn out" onclick="statement('${n}')">WhatsApp pe hisab bhejo</button><button class=btn onclick="go('home')">+ Naya bill</button></div>`;
 }
 function vKamai() {
   const m = new Date().getMonth(),
