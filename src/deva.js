@@ -4,6 +4,7 @@ const NW =
   );
 const NM = {};
 NW.forEach((w, i) => (NM[w] = String(i)));
+delete NM["दो"];
 Object.assign(NM, {
   पाँच: "5",
   पाच: "5",
@@ -35,6 +36,7 @@ Object.assign(NM, {
 });
 // Devanagari (Hindi/Marathi speech output) -> Roman keywords the parser understands
 const DICT = [
+  [/पाइप|पाईप/g, "pipe"],
   [/वायरिंग/g, "wiring"],
   [/प्लंबिंग|प्लम्बिंग/g, "plumbing"],
   [/फिटिंग/g, "fitting"],
@@ -132,6 +134,7 @@ function tl(w) {
 }
 function deva(t) {
   if (!/[\u0900-\u097F]/.test(t)) return t;
+  t = t.replace(/दो\s+(?=हज़ार|हजार|सौ)/g, "2 ");
   t = t
     .split(/\s+/)
     .map((w) => NM[w] ?? w)

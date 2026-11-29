@@ -2,7 +2,7 @@
 const K = {
   load() {
     try {
-      return JSON.parse(localStorage.bolbill2);
+      return K.clean(JSON.parse(localStorage.bolbill2));
     } catch (e) {
       return null;
     }
@@ -27,3 +27,27 @@ function lev(a, b) {
       );
   return m[a.length][b.length];
 }
+
+// Sanitise anything loaded from storage or a restored backup (prevents HTML/script injection).
+K.clean = (d) => ({
+  lang: ["hi", "mr", "hg", "en"].includes(d.lang) ? d.lang : null,
+  shop: clean(d.shop) || "Meri Dukaan",
+  bills: (Array.isArray(d.bills) ? d.bills : []).map((b) => ({
+    no: +b.no || 0,
+    name: clean(b.name) || "Grahak",
+    phone: String(b.phone || "")
+      .replace(/\D/g, "")
+      .slice(0, 13),
+    job: clean(b.job),
+    items: Array.isArray(b.items)
+      ? b.items.map((i) => ({ n: clean(i.n), a: Math.max(0, +i.a || 0) }))
+      : undefined,
+    labour: b.labour,
+    material: b.material,
+    gst: +b.gst || 0,
+    total: Math.max(0, +b.total || 0),
+    paid: Math.max(0, +b.paid || 0),
+    ts: +b.ts || Date.now(),
+    date: clean(b.date),
+  })),
+});

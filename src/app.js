@@ -5,9 +5,9 @@ let D = K.load() || K.seed(),
 const root = document.getElementById("app");
 const PH = [
   "Ramesh ji ke ghar wiring labour 3500 material 1200 GST nahi",
+  "Ramesh ko wiring ke paanch hazaar aur pipe ke do hazaar ka bill bana do",
+  "Sunita ji ka blouse silai 600 aur astar 250, 400 mile",
   "Patil ji ka nal ka kaam teen hazaar paanch sau mil gaya",
-  "Sharma ji ka kitna baaki hai",
-  "Is hafte kitna kamaya",
 ];
 const SHOPS = [
   "Meri Dukaan",
@@ -17,7 +17,7 @@ const SHOPS = [
   "Kale Carpentry",
   "Pawar Mechanics",
 ];
-const LN = { hi: "हिंदी", mr: "मराठी", en: "Hinglish" };
+const LN = { hi: "हिंदी", mr: "मराठी", hg: "Hinglish", en: "English" };
 const AVC = ["#7A1F2B", "#2F6B4A", "#9A6B00", "#3B4A6B", "#6B3E75"];
 const ERR = {
   "no-speech": "Kuch sunai nahi diya. Mic ke paas bolo.",
@@ -104,7 +104,7 @@ function draw() {
   }
 }
 function vLang() {
-  return `<div class=welcome><div class=logo big><i>बि</i>Bol-Bill</div><h1>Bolo. Bill ban gaya.</h1><p class=mut>Apni bhasha chuno</p>${["hi", "mr", "en"].map((l) => `<button class="lang" onclick="setLang('${l}')">${LN[l]}<span>›</span></button>`).join("")}</div>`;
+  return `<div class=welcome><div class=logo big><i>बि</i>Bol-Bill</div><h1>Bolo. Bill ban gaya.</h1><p class=mut>Apni bhasha chuno</p>${["hi", "mr", "hg", "en"].map((l) => `<button class="lang" onclick="setLang('${l}')">${LN[l]}<span>›</span></button>`).join("")}</div>`;
 }
 const numFrom = (v) => {
   const x = normNums(deva(String(v).toLowerCase()).replace(/[,₹]/g, "")),
@@ -165,7 +165,7 @@ function custRows() {
 function vHome() {
   const n = names().filter((x) => pend(x) > 0).length,
     first = names()[0];
-  window.CH = PH.slice(0, 2).concat(
+  window.CH = PH.slice(0, 3).concat(
     first ? [`${first} ka kitna baaki hai`, "Is hafte kitna kamaya"] : [],
   );
   const ft = [
@@ -189,7 +189,7 @@ function vHome() {
   <section class=hero><small>Total baaki</small><div class=amt>${rs(pend())}</div><small>${n ? n + " grahak se" : "Abhi koi udhaar nahi"}</small></section>
   <input class=srch placeholder="Grahak dhundo" value="${(S.q || "").replace(/"/g, "")}" oninput="S.q=this.value;document.getElementById('cl').innerHTML=custRows()"><div class=ftabs>${ft}</div>
   <section class=card id=cl style="padding:4px 14px">${custRows()}</section>
-  <details class=card><summary>Dukaan ka naam badlo</summary><div class=chips>${SHOPS.map((s) => `<button class="chip ${s == D.shop ? "sel" : ""}" onclick="D.shop='${s}';save();draw()">${s}</button>`).join("")}</div></details></div>
+  <details class=card><summary>Dukaan ka naam badlo</summary><div class=chips>${SHOPS.map((s) => `<button class="chip ${s == D.shop ? "sel" : ""}" onclick="D.shop='${s}';save();draw()">${s}</button>`).join("")}</div></details><details class=card><summary>Backup (data surakshit rakho)</summary><button class="btn out sm" onclick="backup()">Backup download karo</button><label class="btn out sm" style="cursor:pointer">Backup restore karo<input type=file accept=".json,application/json" hidden onchange="restore(this)"></label><small class=mut>Data sirf is browser me save hota hai. Regular backup lo.</small></details></div>
   <button class=fab onclick="openSheet()">${ic.mic}<span>Bolo</span></button>${sheet}`;
 }
 let idle,
@@ -221,7 +221,7 @@ function mic() {
     D.lang,
     (t) => {
       heard = t;
-      S.msg = "“" + t + "”";
+      S.msg = "“" + esc(t) + "”";
       draw();
       clearTimeout(idle);
       idle = setTimeout(stopMic, 1800);
@@ -254,7 +254,7 @@ function fail(heard) {
   S.scr = "home";
   S.sheet = 1;
   S.msg =
-    (heard ? `Suna: “${heard}”. ` : "") +
+    (heard ? `Suna: “${esc(heard)}”. ` : "") +
     "Poora nahi suna. Ek saath bolo: Ramesh ji ke ghar wiring labour 3500 material 1200";
   say("Dobara bolo, poora nahi suna", D.lang);
   draw();
@@ -271,7 +271,7 @@ function vQuick() {
           `<button class="chip ${q.name == n ? "sel" : ""}" onclick="S.qk.name='${n}';draw()">${n}</button>`,
       )
       .join("")}</div>
-  <input class=inp placeholder="Ya naya naam likho" value="${q.name}" oninput="S.qk.name=this.value"></section>
+  <input class=inp placeholder="Ya naya naam likho" value="${q.name}" oninput="S.qk.name=clean(this.value)"></section>
   <section class=card><h3>Kaam</h3><div class=chips>${jobs.map((j) => `<button class="chip ${q.job == j ? "sel" : ""}" onclick="S.qk.job='${j}';draw()">${j}</button>`).join("")}</div></section>
   <section class=card><h3>Amount</h3><div class=amt style="color:var(--ink)">${q.amt ? rs(q.amt) : "₹0"}</div><div class=pad>${[1, 2, 3, 4, 5, 6, 7, 8, 9, "00", 0, "⌫"].map((k) => `<button onclick="padk('${k}')">${k}</button>`).join("")}</div></section>
   <button class="btn grn" onclick="quickGo()">Aage badho</button><button class="btn ghost" onclick="go('home')">Cancel</button></div>`
@@ -289,7 +289,7 @@ function quickGo() {
   if (!q.name.trim() || !a) return;
   go("confirm", {
     p: {
-      name: cap(q.name.trim().toLowerCase()),
+      name: clean(cap(q.name.trim().toLowerCase())),
       job: q.job,
       items: [{ n: q.job, a }],
       gst: 0,
@@ -350,7 +350,6 @@ function handle(raw) {
     const m = findCust(p.name.toLowerCase());
     if (m) p.name = m;
   }
-  p.items = toItems(p);
   p.total = tot(p);
   go("confirm", { p, ask: 0, raw });
   say(
@@ -436,10 +435,10 @@ function vConfirm() {
       S.editNo ? "Bill #" + S.editNo + " badlo" : "Bill pakka karo",
       "Item badlo, hatao ya naya jodo",
     ) +
-    `<div class=narrow>${S.raw ? `<small class=mut>Suna: “${S.raw}”</small>` : ""}<section class="card ${big ? "warn" : ""}">
+    `<div class=narrow>${S.raw ? `<small class=mut>Suna: “${esc(S.raw)}”</small>` : ""}<section class="card ${big ? "warn" : ""}">
   <button class=kvb onclick="S.edit='name';S.msg='';draw()"><span>Naam</span><b>${p.name || "—"}</b><i>Badlo ›</i></button>${items}
   <button class="btn out sm" onclick="S.edit='item';S.ei=-1;S.msg='';draw()">+ Item jodo</button>
-  <button class=kvb onclick="S.p.gst=S.p.gst?0:18;S.p.total=tot(S.p);draw()"><span>GST</span><b>${p.gst ? "18%" : "Nahi"}</b><i>Badlo ›</i></button>${kv("Total", rs(p.total), "tot")}
+  <button class=kvb onclick="S.p.gst=[0,5,12,18,28][([0,5,12,18,28].indexOf(S.p.gst)+1)%5];S.p.total=tot(S.p);draw()"><span>GST</span><b>${p.gst ? "18%" : "Nahi"}</b><i>Badlo ›</i></button>${kv("Total", rs(p.total), "tot")}
   ${S.editNo ? `<button class=kvb onclick="S.edit='paid';S.msg='';draw()"><span>Mila</span><b>${rs(Math.min(p.paid < 0 ? p.total : p.paid, p.total))}</b><i>Badlo ›</i></button>` : ""}</section>
   ${big ? "<p class=st>Bahut bada amount. Pakka?</p>" : ""}${sug}${act}${del}<button class="btn ghost" onclick="${back}">Cancel</button></div>`
   );
@@ -490,7 +489,7 @@ function dictItem() {
 }
 function saveName() {
   const v = document.getElementById("ed").value.trim();
-  if (v) S.p.name = cap(v.toLowerCase());
+  if (v) S.p.name = clean(cap(v.toLowerCase()));
   S.edit = null;
   draw();
 }
@@ -501,7 +500,7 @@ function savePaid() {
 }
 function saveItem() {
   const p = S.p,
-    n = document.getElementById("en").value.trim() || "Item",
+    n = clean(document.getElementById("en").value) || "Item",
     a = numFrom(document.getElementById("ea").value);
   if (S.ei >= 0) p.items[S.ei] = { n, a };
   else p.items.push({ n, a });
@@ -577,7 +576,7 @@ function vBill() {
     done = b.paid >= b.total;
   return (
     head("Bill #" + b.no, "Taiyaar hai") +
-    `<div class=narrow><section class="card bill"><h3>${D.shop}</h3>${kv("Tarikh", b.date)}${kv("Grahak", b.name)}${(b.items || [{ n: b.job, a: b.total }]).map((i) => kv(i.n, rs(i.a))).join("")}${kv("Total", rs(b.total), "tot")}${kv("Mila", rs(b.paid), "g")}
+    `<div class=narrow><section class="card bill"><h3>${D.shop}</h3>${kv("Tarikh", b.date)}${kv("Grahak", b.name)}${(b.items || [{ n: b.job, a: b.total }]).map((i) => kv(i.n, rs(i.a))).join("")}${kv("Total", rs(b.total), "tot")}${kv("Mila", rs(b.paid), "g")}${b.total > b.paid ? kv("Baaki", rs(b.total - b.paid), "r") : ""}
   <div class="stamp ${done ? "g" : "r"}">${done ? "PAID" : "BAAKI " + rs(b.total - b.paid)}</div></section>
   <section class=card><h3>Grahak ka WhatsApp number</h3><input class=inp type=tel inputmode=numeric maxlength=13 placeholder="10 digit number" value="${(b.phone || "").replace(/^91/, "")}" oninput="setPhone(this.value)"><small class=mut>Number nahi doge to WhatsApp me contact khud chunna padega.</small></section>
   <button class="btn grn" onclick="wa()">${ic.send} WhatsApp pe bhejo</button><div class=two><button class="btn out" onclick="shareBill()">Share</button><button class="btn out" onclick="copyBill()">Copy</button></div>
@@ -609,6 +608,7 @@ function remind(n) {
   ans(`${n} ko yaad dilane ka message khul gaya.`);
 }
 function paid(n) {
+  if (!confirm(`${n} ke saare bill (${rs(pend(n))}) paid karne hain?`)) return;
   D.bills.forEach((b) => {
     if (b.name == n) b.paid = b.total;
   });
@@ -719,3 +719,31 @@ function vKamai() {
   );
 }
 draw();
+
+function backup() {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(
+    new Blob([JSON.stringify(D)], { type: "application/json" }),
+  );
+  a.download =
+    "bol-bill-backup-" + new Date().toISOString().slice(0, 10) + ".json";
+  a.click();
+}
+function restore(inp) {
+  const f = inp.files[0];
+  if (!f) return;
+  const r = new FileReader();
+  r.onload = () => {
+    try {
+      const d = JSON.parse(r.result);
+      if (!Array.isArray(d.bills)) throw 0;
+      if (!confirm("Purana data replace hoga. Pakka?")) return;
+      D = K.clean(d);
+      save();
+      go("home");
+    } catch (e) {
+      alert("Yeh backup file sahi nahi hai");
+    }
+  };
+  r.readAsText(f);
+}

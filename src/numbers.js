@@ -1,5 +1,20 @@
 // Spoken Hindi/Marathi/English number words (+ digits) -> one number. "12 sau" = 1200, "dedh hazaar" = 1500
 const W = {
+  six: 6,
+  seven: 7,
+  eight: 8,
+  nine: 9,
+  eleven: 11,
+  twelve: 12,
+  fifteen: 15,
+  twenty: 20,
+  thirty: 30,
+  forty: 40,
+  fifty: 50,
+  sixty: 60,
+  seventy: 70,
+  eighty: 80,
+  ninety: 90,
   ek: 1,
   one: 1,
   two: 2,
@@ -49,6 +64,7 @@ const BIG = [
 ];
 const isD = (w) => /^\d+$/.test(w);
 function normNums(t) {
+  t = t.replace(/\bdo\s+(hazaar|hajar|sau|thousand|hundred)\b/g, "2 $1");
   const tk = t.split(/\s+/),
     out = [];
   let i = 0;
@@ -61,9 +77,11 @@ function normNums(t) {
     }
     let tot = 0,
       cur = 0,
-      half = false;
-    while (i < tk.length && isN(tk[i])) {
+      half = false,
+      prevD = false;
+    while (i < tk.length && isN(tk[i]) && !(isD(tk[i]) && prevD)) {
       const w = tk[i++];
+      prevD = isD(w);
       if (w == "dedh") cur = 1.5;
       else if (w == "dhai") cur = 2.5;
       else if (w == "saade") half = true;

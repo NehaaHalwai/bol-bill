@@ -1,60 +1,127 @@
-// Rule-based bill parser (no external AI). "Ramesh ji ke ghar wiring labour 3500 material 1200 GST nahi"
+// Rule-based multi-item bill parser (no external AI).
+// "Ramesh ko wiring ke paanch hazaar aur pipe ke do hazaar ka bill bana do"
+// "Ramesh ji ke ghar wiring labour 3500 material 1200 abhi 2000 diye hain"
+const clean = (s) =>
+  String(s == null ? "" : s)
+    .replace(/[<>"`\\]/g, "")
+    .replace(/\$\{/g, "")
+    .replace(/'/g, "’")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, 40);
+const esc = (s) =>
+  String(s == null ? "" : s).replace(
+    /[&<>"']/g,
+    (c) =>
+      ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[
+        c
+      ],
+  );
 const cap = (s) =>
   s
     .split(" ")
-    .map((w) => (w == "ji" ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .map((w) => (w == "ji" || !w ? w : w.charAt(0).toUpperCase() + w.slice(1)))
     .join(" ");
+const FILL = new Set([
+  "ke",
+  "ka",
+  "ki",
+  "ko",
+  "ne",
+  "me",
+  "mein",
+  "se",
+  "hai",
+  "hain",
+  "rupaye",
+  "rupay",
+  "rs",
+  "liye",
+  "aur",
+  "and",
+  "bill",
+  "ghar",
+  "yahan",
+  "kaam",
+  "abhi",
+  "ab",
+  ",",
+]);
+const GSTS = [0, 5, 12, 18, 28];
+function label(words) {
+  const kind = words.find((x) => /^(labou?r|material)$/.test(x));
+  const base = words
+    .filter((x) => !FILL.has(x) && !/^(labou?r|material)$/.test(x))
+    .join(" ");
+  if (kind && base)
+    return cap(base) + " (" + (kind[0] == "m" ? "material" : "labour") + ")";
+  if (kind) return kind[0] == "m" ? "Material" : "Labour";
+  return base ? cap(base) : "Kaam";
+}
 function parse(raw) {
-  const t = normNums(
+  let t = normNums(
     raw
       .toLowerCase()
-      .replace(/[,₹]/g, "")
-      .replace(/[:;!?"]|\.(?!\d)/g, " ")
+      .replace(/₹/g, "")
+      .replace(/(\d),(?=\d{3}\b)/g, "$1")
+      .replace(/,/g, " , ")
+      .replace(/[:;!?"।]|\.(?!\d)/g, " ")
       .trim(),
   );
-  const n = (r) => {
-    const m = t.match(r);
-    return m ? +m[1] : null;
-  };
-  let labour = n(/labou?r\s*(\d+)/),
-    material = n(/material\s*(\d+)/);
-  const nums = (t.match(/\d+/g) || []).map(Number);
-  if (labour == null && material == null && nums.length) labour = nums[0];
+  t = t.replace(
+    /\b(?:bill?\s+)?(?:bana\s*do|banao|bana\s*dijiye|bana\s*dena)\b/g,
+    " ",
+  );
+  let gst = 0;
+  if (!/gst\s+nahi|no gst|bina gst/.test(t)) {
+    const m = t.match(/gst\s*(\d+)|(\d+)\s*(?:%|percent)/);
+    if (m || /\bgst\b/.test(t)) {
+      const g = +((m && (m[1] || m[2])) || 18);
+      gst = GSTS.includes(g) ? g : 18;
+    }
+  }
+  t = t
+    .replace(/gst\s+nahi|no gst|bina gst/g, " ")
+    .replace(/gst\s*\d*\s*(?:%|percent)?/g, " ")
+    .replace(/\b\d+\s*(?:%|percent)/g, " ");
+  const count = (t.match(/\d+/g) || []).length;
+  let paid = null;
+  if (/nahi mila|baaki|baki/.test(t)) paid = 0;
+  const ad = t.match(/aadha\D*(\d+)/),
+    rc = t.match(
+      /(\d+)\s*(?:rupaye\s+)?(?:de\s+diye|de\s+diya|diye|diya|mile|mila|received|paid)\b/,
+    );
+  if (ad) {
+    paid = +ad[1];
+    t = t.replace(ad[0], " ");
+  } else if (rc && count > 1 && paid == null) {
+    paid = +rc[1];
+    t = t.replace(rc[0], " ");
+  } else if (
+    paid == null &&
+    /mil\s+gaya|mil\s+gaye|\bmila\b|\bpaid\b|\bdiye\b/.test(t)
+  )
+    paid = -1;
   const nm =
-    t.match(/^(.+?)\s+(?:ke ghar|ke yahan|ke|ko|ka|ki|chi|cha|che)\s+/) ||
-    t.match(/^([a-z]+\s+ji)\s+/);
-  const name = nm ? cap(nm[1]) : null;
-  let job =
-    t
-      .replace(nm ? nm[0] : "", "")
-      .split(/labou?r|material|\d/)[0]
-      .replace(/gst.*/, "")
-      .trim() ||
-    "kaam"
-      .replace(/(\s+(ke|ka|ki|ko|ne|me|mein|se|hai|rupaye|rupay))+$/, "")
-      .trim() ||
-    "kaam";
-  job =
-    job
-      .replace(/(\s+(ke|ka|ki|ko|ne|me|mein|se|hai|rupaye|rupay))+$/, "")
-      .trim() || "kaam";
-  const gst = /gst nahi|no gst/.test(t) ? 0 : /gst|\b18\s*%/.test(t) ? 18 : 0;
-  const part = n(/aadha\D*(\d+)/);
-  const paid = /nahi mila|baaki/.test(t)
-    ? 0
-    : part != null
-      ? part
-      : /mil gaya|mila|paid/.test(t)
-        ? -1
-        : null;
-  const sub = (labour || 0) + (material || 0);
+    t.match(/^\s*(.+?)\s+(?:ke ghar|ke yahan|ke|ko|ka|ki|chi|cha|che)\s+/) ||
+    t.match(/^\s*([a-z]+\s+ji)\s+/);
+  const name = nm ? clean(cap(nm[1])) : null;
+  const rest = nm ? t.slice(nm[0].length) : t;
+  const items = [];
+  let buf = [];
+  for (const w of rest.split(/\s+/).filter(Boolean)) {
+    if (/^\d+$/.test(w)) {
+      items.push({ n: clean(label(buf)) || "Kaam", a: +w });
+      buf = [];
+    } else buf.push(w);
+  }
+  const sum = items.reduce((s, i) => s + i.a, 0);
   return {
     name,
-    job,
-    labour: labour || 0,
-    material: material || 0,
+    job: items.map((i) => i.n).join(", ") || "kaam",
+    items,
     gst,
     paid,
-    total: Math.round(sub * (1 + gst / 100)),
+    total: Math.round(sum * (1 + gst / 100)),
   };
 }

@@ -1,5 +1,5 @@
 // Web Speech API wrappers (Chrome/Edge). Needs internet + mic permission; no API keys.
-const LC = { hi: "hi-IN", mr: "mr-IN", en: "hi-IN" };
+const LC = { hi: "hi-IN", mr: "mr-IN", hg: "hi-IN", en: "en-IN" };
 let REC,
   VO = [];
 function loadV() {
@@ -68,8 +68,8 @@ function pick(p) {
 function say(t, lang) {
   if (!window.speechSynthesis) return;
   const u = new SpeechSynthesisUtterance(t);
-  const p = lang == "mr" ? "mr" : "hi";
-  u.lang = LC[lang == "en" ? "hi" : lang] || "hi-IN";
+  const p = lang == "mr" ? "mr" : lang == "en" ? "en" : "hi";
+  u.lang = LC[lang == "hg" ? "hi" : lang] || "hi-IN";
   const v = pick(p) || pick("hi");
   if (v) u.voice = v;
   u.rate = 0.93;
