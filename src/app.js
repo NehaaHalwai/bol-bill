@@ -96,6 +96,7 @@ function draw() {
     kamai: vKamai,
     cust: vCust,
     quick: vQuick,
+    diag: vDiag,
   }[S.scr];
   root.innerHTML = S.scr == "lang" ? f() : nav() + `<main>${f()}</main>`;
   if (prev != S.scr) {
@@ -189,7 +190,7 @@ function vHome() {
   <section class=hero><small>Total baaki</small><div class=amt>${rs(pend())}</div><small>${n ? n + " grahak se" : "Abhi koi udhaar nahi"}</small></section>
   <input class=srch placeholder="Grahak dhundo" value="${(S.q || "").replace(/"/g, "")}" oninput="S.q=this.value;document.getElementById('cl').innerHTML=custRows()"><div class=ftabs>${ft}</div>
   <section class=card id=cl style="padding:4px 14px">${custRows()}</section>
-  <details class=card><summary>Dukaan ka naam badlo</summary><div class=chips>${SHOPS.map((s) => `<button class="chip ${s == D.shop ? "sel" : ""}" onclick="D.shop='${s}';save();draw()">${s}</button>`).join("")}</div></details><details class=card><summary>Backup (data surakshit rakho)</summary><button class="btn out sm" onclick="backup()">Backup download karo</button><label class="btn out sm" style="cursor:pointer">Backup restore karo<input type=file accept=".json,application/json" hidden onchange="restore(this)"></label><small class=mut>Data sirf is browser me save hota hai. Regular backup lo.</small></details></div>
+  <details class=card><summary>Dukaan ka naam badlo</summary><div class=chips>${SHOPS.map((s) => `<button class="chip ${s == D.shop ? "sel" : ""}" onclick="D.shop='${s}';save();draw()">${s}</button>`).join("")}</div></details><details class=card><summary>Backup (data surakshit rakho)</summary><button class="btn out sm" onclick="backup()">Backup download karo</button><button class="btn out sm" onclick="go('diag')">Device check</button><label class="btn out sm" style="cursor:pointer">Backup restore karo<input type=file accept=".json,application/json" hidden onchange="restore(this)"></label><small class=mut>Data sirf is browser me save hota hai. Regular backup lo.</small></details></div>
   <button class=fab onclick="openSheet()">${ic.mic}<span>Bolo</span></button>${sheet}`;
 }
 let idle,
@@ -205,7 +206,7 @@ function closeSheet() {
   S.live = 0;
   draw();
 }
-function mic() {
+function micBrowser() {
   if (S.live) return stopMic();
   heard = "";
   S.live = 1;
@@ -243,6 +244,7 @@ function mic() {
   );
 }
 function stopMic() {
+  if (window.CLOUDREC) CLOUDREC.stop();
   clearTimeout(idle);
   stopListen();
   stopMeter();
@@ -352,6 +354,8 @@ function handle(raw) {
   }
   p.total = tot(p);
   go("confirm", { p, ask: 0, raw });
+  if (p.mismatch)
+    alert(`Aapne total ${p.mismatch} bola, par items ka jod alag hai. Bill check karein.`);
   say(
     p.name
       ? `${p.name}, ${p.job}. Total ${p.total}${p.gst ? "" : ", GST nahi"}. Sahi hai?`
@@ -746,4 +750,73 @@ function restore(inp) {
     }
   };
   r.readAsText(f);
+}
+
+// ---- Cloud voice (Sarvam Saaras v4 via our server): used automatically when the server has a key ----
+const TRADE_TERMS = [
+  "wiring",
+  "pipe",
+  "labour",
+  "material",
+  "GST",
+  "baaki",
+  "udhaar",
+  "fitting",
+  "repair",
+  "khata",
+  "bill",
+  "silai",
+  "installation",
+  "geyser",
+  "inverter",
+];
+const keyterms = () => [...new Set([...names(), ...TRADE_TERMS])].slice(0, 50);
+function mic() {
+  if (S.live) return stopMic();
+  (window.CLOUD_STT ? micCloud : micBrowser)();
+}
+async function micCloud() {
+  S.live = 1;
+  S.msg = "";
+  draw();
+  try {
+    window.CLOUDREC = startRecording((r, fl) => {
+      const l = document.getElementById("lvl"),
+        z = document.getElementById("noise");
+      if (l) l.style.width = Math.min(100, r * 420) + "%";
+      if (z) z.hidden = !(fl > 0.035);
+    });
+    const { blob, spoke } = await CLOUDREC.done;
+    S.live = 0;
+    if (!spoke) {
+      S.msg = "Kuch sunai nahi diya. Mic ke paas bolo, phir dobara dabao.";
+      return draw();
+    }
+    S.msg = "Samajh raha hoon…";
+    draw();
+    const fd = new FormData();
+    fd.append("audio", blob, "speech.webm");
+    fd.append("lang", LC[D.lang] || "hi-IN");
+    fd.append("keyterms", JSON.stringify(keyterms()));
+    const res = await fetch((window.BB_API || "") + "/api/stt", {
+        method: "POST",
+        body: fd,
+      }),
+      j = await res.json();
+    if (!res.ok) throw new Error(j.error || "speech service error");
+    if (!(j.transcript || "").trim()) {
+      S.msg = "Awaaz saaf nahi aayi, dobara bolo.";
+      return draw();
+    }
+    heard = j.transcript;
+    handle(j.transcript);
+  } catch (e) {
+    S.live = 0;
+    S.msg =
+      ERR[e.name == "NotAllowedError" ? "not-allowed" : ""] ||
+      "Cloud voice nahi chali (" +
+        esc(e.message) +
+        "). Browser mic ya Wispr Flow box use karo.";
+    draw();
+  }
 }
