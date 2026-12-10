@@ -1,0 +1,13 @@
+# One-click deploy on Render (free plan for now; switch plan to "starter" before the finale so it never sleeps)
+services:
+  - type: web
+    name: bol-bill
+    runtime: docker
+    plan: free
+    branch: finale
+    healthCheckPath: /api/health
+    envVars:
+      - key: GROQ_API_KEY
+        sync: false
+      - key: STT_DAILY_LIMIT
+        value: "150"
