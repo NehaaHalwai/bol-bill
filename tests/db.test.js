@@ -288,6 +288,18 @@ const wiring = [
     const s = await repo.todaySummary(new Date().toISOString().slice(0, 10));
     assert.deepEqual(s, { bills: 1, billed: R(4700), collected: R(1000) });
   });
+  await t("today's collections exclude payments from cancelled bills", async () => {
+    const { repo, cust } = await fresh();
+    const id = await repo.createBill({
+      customerId: cust,
+      items: wiring,
+      taxMode: "none",
+    });
+    await repo.recordPayment({ billId: id, amount: R(1000) });
+    await repo.cancelBill(id);
+    const s = await repo.todaySummary(new Date().toISOString().slice(0, 10));
+    assert.deepEqual(s, { bills: 0, billed: 0, collected: 0 });
+  });
   console.log(`\n${pass}/${pass + fail} passed`);
   process.exit(fail ? 1 : 0);
 })();

@@ -26,6 +26,8 @@ try {
     path.join(__dirname, "../src/config.js"),
     "utf8",
   );
+  const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+  assert(html.indexOf('src="src/config.js"') < html.indexOf('src="src/cloud.js"'));
   fs.writeFileSync(path.join(root, "src/config.js"), sourceConfig);
 
   const env = { ...process.env };
@@ -39,9 +41,15 @@ try {
   let built = fs.readFileSync(path.join(root, "www/src/config.js"), "utf8");
   const browser = {};
   vm.runInNewContext(built, { window: browser });
+  vm.runInNewContext(
+    fs.readFileSync(path.join(__dirname, "../src/cloud-config.js"), "utf8"),
+    { window: browser },
+  );
   assert.strictEqual(browser.BB_API, "https://api.placeholder.test");
   assert.strictEqual(browser.BB_SUPABASE_URL, env.SUPABASE_URL);
   assert.strictEqual(browser.BB_SUPABASE_ANON_KEY, env.SUPABASE_ANON_KEY);
+  assert.strictEqual(browser.BB_SB.url, env.SUPABASE_URL);
+  assert.strictEqual(browser.BB_SB.key, env.SUPABASE_ANON_KEY);
   assert.strictEqual(fs.readFileSync(path.join(root, "src/config.js"), "utf8"), sourceConfig);
   console.log("PASS build embeds placeholder Supabase environment values");
 
@@ -53,6 +61,10 @@ try {
   built = fs.readFileSync(path.join(root, "www/src/config.js"), "utf8");
   const emptyBrowser = {};
   vm.runInNewContext(built, { window: emptyBrowser });
+  vm.runInNewContext(
+    fs.readFileSync(path.join(__dirname, "../src/cloud-config.js"), "utf8"),
+    { window: emptyBrowser },
+  );
   assert.strictEqual(emptyBrowser.BB_API, "");
   assert.strictEqual(emptyBrowser.BB_SUPABASE_URL, "");
   assert.strictEqual(emptyBrowser.BB_SUPABASE_ANON_KEY, "");
