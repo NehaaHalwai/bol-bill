@@ -13,9 +13,12 @@ jobs:
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: 21 }
       - run: npm ci
+      # Configure these in repository Actions variables/secrets; generated values stay out of source control.
       - run: npm run build:www
-      # Point the app at your deployed server: repo Settings > Variables > API_URL (e.g. https://bol-bill.onrender.com)
-      - run: sed -i "s#__API_URL__#${{ vars.API_URL }}#g" www/src/config.js
+        env:
+          API_URL: ${{ vars.API_URL }}
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_ANON_KEY: ${{ secrets.SUPABASE_ANON_KEY }}
       - run: npx cap sync android
       - run: cd android && chmod +x gradlew && ./gradlew assembleDebug
       - uses: actions/upload-artifact@v4

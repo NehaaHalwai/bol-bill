@@ -5,8 +5,14 @@ fs.mkdirSync("www");
 for (const f of ["index.html", "manifest.json", "src", "fonts", "icons"])
   fs.cpSync(f, "www/" + f, { recursive: true });
 const url = (process.env.API_URL || "").replace(/\/$/, "");
-if (url) {
-  const f = "www/src/config.js";
-  fs.writeFileSync(f, fs.readFileSync(f, "utf8").replaceAll("__API_URL__", url));
+const configPath = "www/src/config.js";
+let config = fs.readFileSync(configPath, "utf8");
+for (const [key, value] of Object.entries({
+  API_URL: url,
+  SUPABASE_URL: process.env.SUPABASE_URL || "",
+  SUPABASE_ANON_KEY: process.env.SUPABASE_ANON_KEY || "",
+})) {
+  config = config.replaceAll(`"__${key}__"`, JSON.stringify(value));
 }
+fs.writeFileSync(configPath, config);
 console.log("www/ ready, API:", url || "(not set)");

@@ -44,9 +44,12 @@ const W = {
   pandra: 15,
   bees: 20,
   pachis: 25,
+  pachees: 25,
+  pacchis: 25,
   tees: 30,
   chalis: 40,
   pachas: 50,
+  pachaas: 50,
   saath: 60,
   sattar: 70,
   assi: 80,
@@ -79,7 +82,11 @@ function normNums(t) {
       cur = 0,
       half = false,
       prevD = false;
-    while (i < tk.length && isN(tk[i]) && !(isD(tk[i]) && prevD)) {
+    while (
+      i < tk.length &&
+      isN(tk[i]) &&
+      !(isD(tk[i]) && (prevD || (tot > 0 && cur === 0)))
+    ) {
       const w = tk[i++];
       prevD = isD(w);
       if (w == "dedh") cur = 1.5;

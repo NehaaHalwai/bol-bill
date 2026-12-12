@@ -20,7 +20,7 @@ const esc = (s) =>
 const cap = (s) =>
   s
     .split(" ")
-    .map((w) => (w == "ji" || !w ? w : w.charAt(0).toUpperCase() + w.slice(1)))
+    .map((w) => (w == "ji" || w == "madam" || !w ? w : w.charAt(0).toUpperCase() + w.slice(1)))
     .join(" ");
 const FILL = new Set([
   "ke",
@@ -85,15 +85,23 @@ function parse(raw) {
     .replace(/gst\s*\d*\s*(?:%|percent)?/g, " ")
     .replace(/\b\d+\s*(?:%|percent)/g, " ");
   const count = (t.match(/\d+/g) || []).length;
-  let paid = null;
+  let paid = null, halfPaid = false;
   if (/nahi mila|baaki|baki/.test(t)) paid = 0;
   const ad = t.match(/aadha\D*(\d+)/),
+    half = t.match(/\baadha\b(?:\s+(?:de\s+diya|de\s+diye|diya|diye))?/),
+    adv = t.match(/\badvance\s+(\d+)\b/),
     rc = t.match(
       /(\d+)\s*(?:rupaye\s+)?(?:de\s+diye|de\s+diya|diye|diya|mile|mila|received|paid)\b/,
     );
   if (ad) {
     paid = +ad[1];
     t = t.replace(ad[0], " ");
+  } else if (adv) {
+    paid = +adv[1];
+    t = t.replace(adv[0], " ");
+  } else if (half && /\b(?:de\s+diya|de\s+diye|diya|diye)\b/.test(half[0])) {
+    halfPaid = true;
+    t = t.replace(half[0], " ");
   } else if (rc && count > 1 && paid == null) {
     paid = +rc[1];
     t = t.replace(rc[0], " ");
@@ -104,10 +112,24 @@ function parse(raw) {
     paid = -1;
   const nm =
     t.match(/^\s*(.+?)\s+(?:ke ghar|ke yahan|ke|ko|ka|ki|chi|cha|che)\s+/) ||
+    t.match(/^\s*([a-z]+)\s+madam\s+/) ||
     t.match(/^\s*([a-z]+\s+ji)\s+/);
   const name = nm ? clean(cap(nm[1])) : null;
-  const rest = nm ? t.slice(nm[0].length) : t;
+  let rest = nm ? t.slice(nm[0].length) : t;
   const items = [];
+  const each = rest.match(/\b(\d+)\s+(.+?)\s+(\d+)\s+each\b/);
+  if (each) {
+    const beforeQuantity = rest.slice(0, rest.indexOf(each[0]));
+    const desc = `${beforeQuantity} ${each[2]}`
+      .replace(/\b(?:x|lagaye|lagaya|installed|fitted)\b/g, " ")
+      .replace(/\s+/g, " ")
+      .trim();
+    items.push({ n: clean(label(desc.split(/\s+/))), a: +each[1] * +each[3] });
+    rest = rest.replace(each[0], " ");
+  }
+  // A leading count followed by an installation verb is a quantity, not a price.
+  const quantityOnly = rest.match(/^\s*\d+\s+.+?\s+(?:lagaye|lagaya|installed|fitted)\b\s*$/);
+  if (quantityOnly) rest = rest.replace(/^\s*\d+\s+/, " ");
   let buf = [];
   for (const w of rest.split(/\s+/).filter(Boolean)) {
     if (/^\d+$/.test(w)) {
@@ -124,6 +146,7 @@ function parse(raw) {
     if (m) { work = m[1]; i.n = "Labour"; }
   }
   const sum = items.reduce((s, i) => s + i.a, 0);
+  if (halfPaid) paid = Math.round(sum / 2);
   return {
     name,
     job: work || items.map((i) => i.n).join(", ") || "kaam",

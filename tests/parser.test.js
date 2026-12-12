@@ -49,6 +49,46 @@ const cases = [
     { total: 4130, gst: 18 },
   ],
   [
+    "Tailor advance is a payment, not an item",
+    "Sunita madam ka blouse stitching teen sau rupaye advance sau",
+    { name: "Sunita madam", total: 300, paid: 100 },
+  ],
+  [
+    "Saade amount with GST",
+    "Ganesh ka geyser change kiya saade teen hazaar 18 percent GST",
+    { name: "Ganesh", total: 4130, gst: 18 },
+  ],
+  [
+    "Quantity multiplied by unit price",
+    "Ramesh ke ghar 2 fan lagaye 1200 each",
+    { name: "Ramesh", total: 2400 },
+  ],
+  [
+    "Half of stated total paid",
+    "Vijay ka plumbing teen hazaar total aadha de diya",
+    { name: "Vijay", total: 3000, paid: 1500 },
+  ],
+  [
+    "Hindi tens pachaas and pachees",
+    "Mohan ka repair pachaas rupaye aur pachees rupaye",
+    { name: "Mohan", total: 75 },
+  ],
+  [
+    "Madam honorific without a possessive particle",
+    "Sunita madam blouse stitching teen sau rupaye advance sau",
+    { name: "Sunita", total: 300, paid: 100 },
+  ],
+  [
+    "Quantity x unit rate with each",
+    "Ramesh ke ghar fan 2 x 1200 each",
+    { name: "Ramesh", job: "Fan", total: 2400 },
+  ],
+  [
+    "Quantity without a rate does not become a charge",
+    "Ramesh ke ghar 2 fan lagaye",
+    { name: "Ramesh", total: 0 },
+  ],
+  [
     "Half-numbers (saade/dedh)",
     "Verma ji ke ghar geyser saade teen hazaar dedh hazaar",
     { total: 5000 },
