@@ -1,5 +1,5 @@
 let D = K.load() || K.seed(),
-  S = { scr: D.lang ? "home" : "lang", msg: "" },
+  S = { scr: Cloud.on && !Cloud.uid() && !localStorage.bb_guest ? "auth" : D.lang ? "home" : "lang", msg: "" },
   fails = 0,
   prev = "";
 const root = document.getElementById("app");
@@ -98,9 +98,63 @@ function nav() {
     )
     .join("")}</div></nav>`;
 }
+const TRADES = ["Electrician", "Plumber", "Tailor", "Carpenter", "Mechanic", "Painter", "Other"];
+function vAuth() {
+  const up = S.mode == "up",
+    f = (id, ph, t) => `<input id=${id} class=inp type=${t || "text"} placeholder="${ph}" autocomplete=off style="margin-bottom:8px">`,
+    sel = (id, o) => `<select id=${id} class=inp style="margin-bottom:8px">${o}</select>`;
+  return `<div class=welcome><div class="logo big"><i>बि</i>Bol-Bill</div><h1>${up ? "Naya account banao" : "Login karo"}</h1>
+  ${up ? f("a_name", "Aapka naam") + f("a_shop", "Dukaan / kaam ka naam") + sel("a_trade", TRADES.map((t) => `<option>${t}</option>`).join("")) + f("a_phone", "Mobile number", "tel") + f("a_upi", "UPI ID (optional)") : ""}
+  ${f("a_email", "Email", "email")}${f("a_pw", "Password (kam se kam 8 akshar)", "password")}
+  ${up ? sel("a_lang", ["hg", "hi", "mr", "en"].map((l) => `<option value=${l}>${LN[l]}</option>`).join("")) : ""}
+  <p id=a_msg class=mut style="color:#b3342a;min-height:20px">${esc(S.msg || "")}</p>
+  <button class="btn grn" onclick="authGo()">${up ? "Account banao" : "Login"}</button>
+  <button class="btn ghost" onclick="go('auth',{mode:'${up ? "in" : "up"}'})">${up ? "Pehle se account hai? Login" : "Naya account banao"}</button>
+  <button class="btn ghost" onclick="guest()">Bina account ke dekho</button></div>`;
+}
+async function authGo() {
+  const v = (i) => ((document.getElementById(i) || {}).value || "").trim(),
+    m = (t) => (document.getElementById("a_msg").textContent = t),
+    up = S.mode == "up", email = v("a_email"), pw = (document.getElementById("a_pw") || {}).value || "";
+  if (!/^\S+@\S+\.\S+$/.test(email)) return m("Sahi email daalo.");
+  if (pw.length < 8) return m("Password kam se kam 8 akshar ka rakho.");
+  if (up && !v("a_name")) return m("Apna naam likho.");
+  m("Ruko...");
+  try {
+    if (up) {
+      await Cloud.signUp(email, pw);
+      const p = { owner_name: v("a_name"), shop_name: v("a_shop") || v("a_name"), trade: v("a_trade"), phone: v("a_phone"), upi: v("a_upi"), lang: v("a_lang") };
+      await Cloud.saveProfile(p);
+      localStorage["bolbill2:" + Cloud.uid()] = JSON.stringify({ lang: p.lang, shop: p.shop_name, owner: p.owner_name, trade: p.trade, phone: p.phone, upi: p.upi, bills: [] });
+    } else {
+      await Cloud.signIn(email, pw);
+      const k = "bolbill2:" + Cloud.uid(), cloud = await Cloud.pull();
+      if (cloud) localStorage[k] = JSON.stringify(cloud);
+      else if (!localStorage[k]) {
+        const p = (await Cloud.getProfile()) || {};
+        localStorage[k] = JSON.stringify({ lang: p.lang || "hg", shop: p.shop_name || "Meri Dukaan", owner: p.owner_name, trade: p.trade, phone: p.phone, upi: p.upi, bills: [] });
+      }
+    }
+    localStorage.removeItem("bb_guest");
+    location.reload();
+  } catch (e) {
+    Cloud.signOut();
+    m(/fetch|network/i.test(e.message) ? "Internet nahi hai. Check karke dobara try karo." : e.message);
+  }
+}
+function guest() {
+  localStorage.bb_guest = 1;
+  go(D.lang ? "home" : "lang");
+}
+function logout() {
+  Cloud.signOut();
+  localStorage.removeItem("bb_guest");
+  location.reload();
+}
 function draw() {
   const f = {
     lang: vLang,
+    auth: vAuth,
     home: vHome,
     confirm: vConfirm,
     bill: vBill,
@@ -110,7 +164,7 @@ function draw() {
     quick: vQuick,
     diag: vDiag,
   }[S.scr];
-  root.innerHTML = S.scr == "lang" ? f() : nav() + `<main>${f()}</main>`;
+  root.innerHTML = S.scr == "lang" || S.scr == "auth" ? f() : nav() + `<main>${f()}</main>`;
   if (prev != S.scr) {
     scrollTo(0, 0);
     prev = S.scr;
@@ -202,7 +256,7 @@ function vHome() {
   <section class=hero><small>Total baaki</small><div class=amt>${rs(pend())}</div><small>${n ? n + " grahak se" : "Abhi koi udhaar nahi"}</small></section>
   <input class=srch placeholder="Grahak dhundo" value="${(S.q || "").replace(/"/g, "")}" oninput="S.q=this.value;document.getElementById('cl').innerHTML=custRows()"><div class=ftabs>${ft}</div>
   <section class=card id=cl style="padding:4px 14px">${custRows()}</section>
-  <details class=card><summary>Dukaan ka naam badlo</summary><div class=chips>${SHOPS.map((s) => `<button class="chip ${s == D.shop ? "sel" : ""}" onclick="D.shop='${s}';save();draw()">${s}</button>`).join("")}</div></details><details class=card><summary>Backup (data surakshit rakho)</summary><button class="btn out sm" onclick="backup()">Backup download karo</button><button class="btn out sm" onclick="go('diag')">Device check</button><label class="btn out sm" style="cursor:pointer">Backup restore karo<input type=file accept=".json,application/json" hidden onchange="restore(this)"></label><small class=mut>Data sirf is browser me save hota hai. Regular backup lo.</small></details></div>
+  <details class=card><summary>Mera account</summary><p class=mut>${Cloud.uid() ? esc(Cloud.email()) + (D.trade ? " · " + esc(D.trade) : "") : "Guest mode: data sirf is phone par hai"}</p>${Cloud.uid() ? `<p class=mut>Cloud backup: ${{ ok: "ho gaya ✓", offline: "internet aate hi hoga" }[Cloud.state] || "chalu hai"}</p>` : ""}<button class="btn out sm" onclick="logout()">${Cloud.uid() ? "Logout" : "Login / Sign up"}</button></details><details class=card><summary>Dukaan ka naam badlo</summary><div class=chips>${SHOPS.map((s) => `<button class="chip ${s == D.shop ? "sel" : ""}" onclick="D.shop='${s}';save();draw()">${s}</button>`).join("")}</div></details><details class=card><summary>Backup (data surakshit rakho)</summary><button class="btn out sm" onclick="backup()">Backup download karo</button><button class="btn out sm" onclick="go('diag')">Device check</button><label class="btn out sm" style="cursor:pointer">Backup restore karo<input type=file accept=".json,application/json" hidden onchange="restore(this)"></label><small class=mut>Data sirf is browser me save hota hai. Regular backup lo.</small></details></div>
   <button class=fab onclick="openSheet()">${ic.mic}<span>Bolo</span></button>${sheet}`;
 }
 let idle,
@@ -854,3 +908,5 @@ async function micCloud() {
     draw();
   }
 }
+
+if (Cloud.uid()) Cloud.push(D);
