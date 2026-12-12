@@ -115,10 +115,19 @@ function parse(raw) {
       buf = [];
     } else buf.push(w);
   }
+  // A spoken "total" is a check, not another item.
+  let said = null, work = null;
+  const ti = items.findIndex((i) => /\btotal\b/i.test(i.n));
+  if (ti >= 0 && items.length > 1) said = items.splice(ti, 1)[0].a;
+  for (const i of items) {
+    const m = i.n.match(/^(.+?)(?:\s+kiya)?\s+\(labour\)$/i);
+    if (m) { work = m[1]; i.n = "Labour"; }
+  }
   const sum = items.reduce((s, i) => s + i.a, 0);
   return {
     name,
-    job: items.map((i) => i.n).join(", ") || "kaam",
+    job: work || items.map((i) => i.n).join(", ") || "kaam",
+    mismatch: said !== null && said !== sum ? said : null,
     items,
     gst,
     paid,

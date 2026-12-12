@@ -2,4 +2,9 @@ services:
   app:
     build: .
     ports:
-      - "3000:80"
+      - "3000:3000"
+    environment:
+      - GROQ_API_KEY=${GROQ_API_KEY:-}
+      - SARVAM_API_KEY=${SARVAM_API_KEY:-}
+      - STT_PROVIDER=${STT_PROVIDER:-}
+      - STT_DAILY_LIMIT=${STT_DAILY_LIMIT:-400}

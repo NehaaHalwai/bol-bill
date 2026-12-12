@@ -881,6 +881,11 @@
         }
       }
     </style>
+    <link rel="manifest" href="manifest.json" />
+    <link rel="apple-touch-icon" href="icons/icon-180.png" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-title" content="Bol-Bill" />
   </head>
   <body>
     <div id="app"></div>
@@ -889,6 +894,18 @@
     <script src="src/parser.js"></script>
     <script src="src/khata.js"></script>
     <script src="src/voice.js"></script>
+    <script src="src/config.js"></script>
+    <script src="src/db/schema.js"></script>
+    <script src="src/db/repo.js"></script>
+    <script src="src/db/adapters/capacitor.js"></script>
+    <script src="src/diag.js"></script>
+    <script src="src/recorder.js"></script>
     <script src="src/app.js"></script>
+    <script>
+      if ("serviceWorker" in navigator)
+        addEventListener("load", () =>
+          navigator.serviceWorker.register("sw.js").catch(() => {}),
+        );
+    </script>
   </body>
 </html>

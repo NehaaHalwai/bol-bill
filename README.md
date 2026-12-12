@@ -93,3 +93,12 @@ Dockerfile, docker-compose.yml   (nginx serves the static app)
 
 ## Roadmap
 Cloud sync and login · LLM-based extraction with the rule parser as fallback · cloud speech-to-text for noisy environments · GST-compliant invoices · UPI payment links.
+
+## Install as a phone app (PWA)
+Open the deployed HTTPS URL on your phone. **Android Chrome:** menu, *Install app*. **iPhone Safari:** Share, *Add to Home Screen*. It opens full-screen with its own icon and works offline (cloud voice needs internet; keypad and typed entry work offline).
+
+## Cloud voice (optional, free)
+Set `GROQ_API_KEY` (free at console.groq.com) to use Whisper large-v3 speech-to-text through the built-in server. Sarvam is supported as a paid alternative (`STT_PROVIDER=sarvam`). Without a key the app falls back to the browser microphone. Compare engines on your own recordings with `node eval/run.js`.
+
+## Android app
+Push to the `finale` branch (or run the *Build Android APK* workflow). Download the `bol-bill-debug-apk` artifact, install it, open **Home > Backup > Device check** and press *Run checks*.

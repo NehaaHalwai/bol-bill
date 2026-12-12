@@ -9,11 +9,37 @@ const K = {
   },
   save(d) {
     localStorage.bolbill2 = JSON.stringify(d);
+    backup();
   },
   seed() {
     return { lang: null, shop: "Meri Dukaan", bills: [] };
   },
 };
+// Android: keep two copies of the data in app files, restore if WebView storage is lost.
+const fsp = () => globalThis.Capacitor?.Plugins?.Filesystem;
+const FILES = ["khata.json", "khata.bak.json"];
+const opt = (path) => ({ path, directory: "DATA", encoding: "utf8" });
+const had = typeof localStorage === "object" && !!localStorage.bolbill2;
+let queue = (async () => {
+  if (had || !fsp()) return;
+  for (const f of FILES) {
+    try {
+      const { data } = await fsp().readFile(opt(f));
+      JSON.parse(data);
+      localStorage.bolbill2 = data;
+      location.reload();
+      return new Promise(() => {}); // block writes until reload
+    } catch (e) {}
+  }
+})();
+function backup() {
+  if (!fsp()) return;
+  queue = queue.then(async () => {
+    for (const f of FILES)
+      await fsp().writeFile({ ...opt(f), data: localStorage.bolbill2 });
+  }).catch((e) => console.error("backup failed", e));
+}
+
 function lev(a, b) {
   const m = [];
   for (let i = 0; i <= a.length; i++) m[i] = [i];

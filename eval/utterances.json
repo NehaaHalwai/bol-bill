@@ -1,0 +1,113 @@
+[
+  {
+    "id": 1,
+    "lang": "hi-IN",
+    "text": "Ramesh ji ke ghar wiring labour 3500 material 1200 GST nahi",
+    "expect": { "name": "Ramesh ji", "total": 4700 }
+  },
+  {
+    "id": 2,
+    "lang": "hi-IN",
+    "text": "Ramesh ko wiring ke paanch hazaar aur pipe ke do hazaar ka bill bana do",
+    "expect": { "name": "Ramesh", "total": 7000 }
+  },
+  {
+    "id": 3,
+    "lang": "hi-IN",
+    "text": "Sharma ji ke ghar fan fitting dedh hazaar mil gaya",
+    "expect": { "name": "Sharma ji", "total": 1500, "paid": -1 }
+  },
+  {
+    "id": 4,
+    "lang": "hi-IN",
+    "text": "Patil Electronics ke 8000 baaki hai",
+    "expect": { "name": "Patil Electronics", "total": 8000, "paid": 0 }
+  },
+  {
+    "id": 5,
+    "lang": "hi-IN",
+    "text": "Sunita ji ka blouse silai 600 aur astar 250, 400 mile",
+    "expect": { "name": "Sunita ji", "total": 850, "paid": 400 }
+  },
+  {
+    "id": 6,
+    "lang": "hi-IN",
+    "text": "Verma ji ke ghar geyser fitting saade teen hazaar abhi 2000 diye",
+    "expect": { "name": "Verma ji", "total": 3500, "paid": 2000 }
+  },
+  {
+    "id": 7,
+    "lang": "hi-IN",
+    "text": "Joshi ji ke yahan tap repair 450 aur washer 50 ka bill",
+    "expect": { "name": "Joshi ji", "total": 500 }
+  },
+  {
+    "id": 8,
+    "lang": "hi-IN",
+    "text": "Kulkarni ji ka inverter setup chaar hazaar teen sau GST 18",
+    "expect": { "name": "Kulkarni ji", "total": 5074, "gst": 18 }
+  },
+  {
+    "id": 9,
+    "lang": "hi-IN",
+    "text": "Amit ji ke ghar switch board do hazaar paanch sau mil gaya",
+    "expect": { "name": "Amit ji", "total": 2500, "paid": -1 }
+  },
+  {
+    "id": 10,
+    "lang": "hi-IN",
+    "text": "Deshmukh ji ka AC service pandrah sau abhi paanch sau diye",
+    "expect": { "name": "Deshmukh ji", "total": 1500, "paid": 500 }
+  },
+  {
+    "id": 11,
+    "lang": "hi-IN",
+    "text": "Rahul bhai ke yahan MCB change teen sau material do sau",
+    "expect": { "name": "Rahul bhai", "total": 500 }
+  },
+  {
+    "id": 12,
+    "lang": "hi-IN",
+    "text": "Pawar ji ke ghar light fitting chhe sau",
+    "expect": { "name": "Pawar ji", "total": 600 }
+  },
+  {
+    "id": 13,
+    "lang": "hi-IN",
+    "text": "रमेश जी के घर वायरिंग लेबर साढ़े तीन हजार",
+    "expect": { "name": "Ramesh ji", "total": 3500 }
+  },
+  {
+    "id": 14,
+    "lang": "hi-IN",
+    "text": "पाटिल जी का नल का काम तीन हजार पाँच सौ मिल गया",
+    "expect": { "name": "Patil ji", "total": 3500, "paid": -1 }
+  },
+  {
+    "id": 15,
+    "lang": "hi-IN",
+    "text": "सुनीता जी का ब्लाउज सिलाई छह सौ",
+    "expect": { "name": "Sunita ji", "total": 600 }
+  },
+  {
+    "id": 16,
+    "lang": "mr-IN",
+    "text": "Ramesh ji ke ghar wiring chhe hazaar abhi tin hazaar milale",
+    "expect": { "name": "Ramesh ji", "total": 6000 },
+    "stress": true
+  },
+  {
+    "id": 17,
+    "lang": "mr-IN",
+    "text": "रमेश यांच्याकडे वायरिंगचे तीन हजार",
+    "expect": { "name": "Ramesh", "total": 3000 },
+    "stress": true
+  },
+  {
+    "id": 18,
+    "lang": "mr-IN",
+    "text": "सुनीता ताईंचे ब्लाउज शिलाई सहाशे रुपये",
+    "expect": { "name": "Sunita", "total": 600 },
+    "stress": true
+  }
+]
