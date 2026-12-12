@@ -37,9 +37,10 @@ let queue = (async () => {
 })();
 function backup() {
   if (!fsp()) return;
+  const files = FILES(), data = localStorage[KEY()];
   queue = queue.then(async () => {
-    for (const f of FILES())
-      await fsp().writeFile({ ...opt(f), data: localStorage[KEY()] });
+    for (const f of files)
+      await fsp().writeFile({ ...opt(f), data });
   }).catch((e) => console.error("backup failed", e));
 }
 
@@ -80,6 +81,8 @@ K.clean = (d) => ({
     paid: Math.max(0, +b.paid || 0),
     ts: +b.ts || Date.now(),
     date: clean(b.date),
+    cancelled: !!b.cancelled,
+    cancelledAt: +b.cancelledAt || undefined,
     pays: Array.isArray(b.pays) ? b.pays.map((p) => ({ a: Math.max(0, +p.a || 0), ts: +p.ts || Date.now() })) : undefined,
   })),
 });

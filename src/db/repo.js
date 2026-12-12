@@ -322,7 +322,7 @@
       )[0];
       const paid = (
         await this.db.all(
-          "SELECT COALESCE(SUM(amount),0) AS s FROM payments WHERE business_id=? AND substr(paid_at,1,10)=?",
+            "SELECT COALESCE(SUM(p.amount),0) AS s FROM payments p JOIN bills b ON b.id=p.bill_id WHERE p.business_id=? AND b.status<>'cancelled' AND substr(p.paid_at,1,10)=?",
           [this.biz, day],
         )
       )[0];

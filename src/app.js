@@ -41,10 +41,11 @@ const ic = {
   dl: P("M11 3h2v9l3-3 1.4 1.4L12 16l-5.4-5.6L8 9l3 3V3zM5 19h14v2H5z"),
 };
 const rs = (n) => "₹" + Number(n).toLocaleString("en-IN");
+const jsArg = (v) => esc(JSON.stringify(String(v == null ? "" : v)));
 const names = () => [...new Set(D.bills.map((b) => b.name))];
 const pend = (n) =>
   D.bills
-    .filter((b) => !n || b.name == n)
+    .filter((b) => !b.cancelled && (!n || b.name == n))
     .reduce((s, b) => s + b.total - b.paid, 0);
 const save = () => K.save(D);
 // Every payment is stored with its own date, so "this week / this month" is exact.
@@ -52,7 +53,7 @@ const addPay = (b, a) => {
   if (a > 0) { (b.pays = b.pays || []).push({ a, ts: Date.now() }); b.paid += a; }
 };
 const recv = (from, n) =>
-  D.bills.filter((b) => !n || b.name == n).reduce((s, b) =>
+  D.bills.filter((b) => !b.cancelled && (!n || b.name == n)).reduce((s, b) =>
     s + (b.pays || (b.paid ? [{ a: b.paid, ts: b.ts }] : [])).filter((p) => p.ts >= from).reduce((t, p) => t + p.a, 0), 0);
 const WEEK = () => Date.now() - 6048e5, MONTH = () => new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
 const owers = () => names().filter((n) => pend(n) > 0).sort((a, b) => pend(b) - pend(a));
@@ -60,17 +61,17 @@ function sendWA(b) {
   location.href = `https://wa.me/${b.phone || ""}?text=${encodeURIComponent(bmsg(b))}`;
 }
 const av = (n) =>
-  `<i class=av style="background:${AVC[[...n].reduce((s, c) => s + c.charCodeAt(0), 0) % 5]}">${n[0]}</i>`;
+  `<i class=av style="background:${AVC[[...n].reduce((s, c) => s + c.charCodeAt(0), 0) % 5]}">${esc(n[0] || "")}</i>`;
 const pill = (b) =>
-  b.paid >= b.total
+  b.cancelled ? `<em class="pill r">Cancelled</em>` : b.paid >= b.total
     ? `<em class="pill g">Paid</em>`
     : `<em class="pill r">Baaki ${rs(b.total - b.paid)}</em>`;
 const li = (b) =>
-  `<div class=li>${av(b.name)}<div class=gr><b>${b.name}</b><small>${b.job} · ${b.date}</small></div><div class=am><b>${rs(b.total)}</b>${pill(b)}</div></div>`;
+  `<div class=li>${av(b.name)}<div class=gr><b>${esc(b.name)}</b><small>${esc(b.job)} · ${esc(b.date)}</small></div><div class=am><b>${rs(b.total)}</b>${pill(b)}</div></div>`;
 const kv = (l, v, c) =>
-  `<div class=kv><span>${l}</span><b class="${c || ""}">${v}</b></div>`;
+  `<div class=kv><span>${esc(l)}</span><b class="${esc(c || "")}">${esc(v)}</b></div>`;
 const head = (t, s) =>
-  `<header class=top><div><small>${s || ""}</small><h1>${t}</h1></div></header>`;
+  `<header class=top><div><small>${esc(s || "")}</small><h1>${esc(t)}</h1></div></header>`;
 function go(scr, x) {
   S = Object.assign({ scr, msg: "" }, x);
   draw();
@@ -161,10 +162,12 @@ function draw() {
     khata: vKhata,
     kamai: vKamai,
     cust: vCust,
+    "payment-confirm": vPaymentConfirm,
     quick: vQuick,
     diag: vDiag,
   }[S.scr];
-  root.innerHTML = S.scr == "lang" || S.scr == "auth" ? f() : nav() + `<main>${f()}</main>`;
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false ? `<section class="card warn" role=status>Offline. Cloud backup will retry when you're online.</section>` : "";
+  root.innerHTML = S.scr == "lang" || S.scr == "auth" ? f() : nav() + offline + `<main>${f()}</main>`;
   if (prev != S.scr) {
     scrollTo(0, 0);
     prev = S.scr;
@@ -180,7 +183,7 @@ const numFrom = (v) => {
 };
 let sayT;
 function flowCard() {
-  const v = (S.say || "").replace(/</g, "&lt;");
+  const v = esc(S.say || "");
   return `<section class=card><h3>Wispr Flow se bolo</h3><textarea id=say class=inp rows=3 placeholder="Is box me click karo, Wispr Flow dabao aur bolo: Ramesh ji ke ghar wiring labour 3500 material 1200 GST nahi" oninput="sayIn(this.value)" onkeydown="sayKey(event)">${v}</textarea><button class=btn onclick="sayGo()">Bill banao</button><small class=mut>Wispr Flow ho to wahi use karo, woh sabse sahi sunta hai. Bina Flow ke neeche mic dabao.</small></section>`;
 }
 function sayIn(v) {
@@ -225,7 +228,7 @@ function custRows() {
   return list
     .map(
       (c) =>
-        `<div class="li tap" onclick="go('cust',{name:'${c.n}'})">${av(c.n)}<div class=gr><b>${c.n}</b><small>${D.bills.filter((b) => b.name == c.n).length} bill</small></div><div class=am><b class="${c.q ? "r" : "g"}">${c.q ? rs(c.q) : "Clear"}</b></div></div>`,
+        `<div class="li tap" onclick="go('cust',{name:${jsArg(c.n)}})">${av(c.n)}<div class=gr><b>${esc(c.n)}</b><small>${D.bills.filter((b) => b.name == c.n).length} bill</small></div><div class=am><b class="${c.q ? "r" : "g"}">${c.q ? rs(c.q) : "Clear"}</b></div></div>`,
     )
     .join("");
 }
@@ -248,17 +251,35 @@ function vHome() {
   const sheet = S.sheet
     ? `<div class=scrim onclick="closeSheet()"></div><section class=sheet><div class=grab></div>${flowCard()}<div class=or><span>ya</span></div>
   <button class="mic ${S.live ? "on" : ""}" onclick="mic()" aria-label="Bolo">${ic.mic}</button><p class=lbl>${S.live ? "Sun raha hoon… poora bolo" : "Mic dabao aur bolo"}</p><div class=meter><i id=lvl></i></div>
-  <p id=noise class=noise hidden>Shor zyada hai. Mic ke paas bolo, Wispr Flow box ya "Bina bole bill" use karo.</p><p class=st>${S.msg || ""}</p>
-  <div class=chips>${CH.map((p, i) => `<button class=chip onclick="handle(CH[${i}])">${p}</button>`).join("")}</div>
+  <p id=noise class=noise hidden>Shor zyada hai. Mic ke paas bolo, Wispr Flow box ya "Bina bole bill" use karo.</p><p class=st>${esc(S.msg || "")}</p>
+  <div class=chips>${CH.map((p, i) => `<button class=chip onclick="handle(CH[${i}])">${esc(p)}</button>`).join("")}</div>
   <button class="btn out" onclick="go('quick')">Bina bole bill banao</button><button class="btn ghost" onclick="closeSheet()">Band karo</button></section>`
     : "";
-  return `<div class=narrow style="max-width:600px"><header class=top><div><small>Namaste</small><h1>${D.shop}</h1></div><button class=pillb onclick="D.lang=null;go('lang')">${LN[D.lang]}</button></header>
+  return `<div class=narrow style="max-width:600px"><header class=top><div><small>Namaste</small><h1>${esc(D.shop)}</h1></div><button class=pillb onclick="D.lang=null;go('lang')">${LN[D.lang]}</button></header>
   <section class=hero><small>Total baaki</small><div class=amt>${rs(pend())}</div><small>${n ? n + " grahak se" : "Abhi koi udhaar nahi"}</small></section>
-  <input class=srch placeholder="Grahak dhundo" value="${(S.q || "").replace(/"/g, "")}" oninput="S.q=this.value;document.getElementById('cl').innerHTML=custRows()"><div class=ftabs>${ft}</div>
+  <input class=srch placeholder="Grahak dhundo" value="${esc(S.q || "")}" oninput="S.q=this.value;document.getElementById('cl').innerHTML=custRows()"><div class=ftabs>${ft}</div>
   <section class=card id=cl style="padding:4px 14px">${custRows()}</section>
   <details class=card><summary>Mera account</summary><p class=mut>${Cloud.uid() ? esc(Cloud.email()) + (D.trade ? " · " + esc(D.trade) : "") : "Guest mode: data sirf is phone par hai"}</p>${Cloud.uid() ? `<p class=mut>Cloud backup: ${{ ok: "ho gaya ✓", offline: "internet aate hi hoga" }[Cloud.state] || "chalu hai"}</p>` : ""}<button class="btn out sm" onclick="logout()">${Cloud.uid() ? "Logout" : "Login / Sign up"}</button></details><details class=card><summary>Dukaan ka naam badlo</summary><div class=chips>${SHOPS.map((s) => `<button class="chip ${s == D.shop ? "sel" : ""}" onclick="D.shop='${s}';save();draw()">${s}</button>`).join("")}</div></details><details class=card><summary>Backup (data surakshit rakho)</summary><button class="btn out sm" onclick="backup()">Backup download karo</button><button class="btn out sm" onclick="go('diag')">Device check</button><label class="btn out sm" style="cursor:pointer">Backup restore karo<input type=file accept=".json,application/json" hidden onchange="restore(this)"></label><small class=mut>Data sirf is browser me save hota hai. Regular backup lo.</small></details></div>
   <button class=fab onclick="openSheet()">${ic.mic}<span>Bolo</span></button>${sheet}`;
 }
+function vPaymentConfirm() {
+  const p = S.payment;
+  return `${head("Payment confirmation", "Check before saving")}${`<div class=narrow><section class="card sheet"><h2>${esc(p.name)}</h2>${kv("Amount received", rs(p.amount), "g")}${kv("New pending", rs(p.pending), p.pending ? "r" : "g")}</section><button class="btn grn" onclick="confirmVoicePayment()">Confirm payment</button><button class="btn ghost" onclick="go('home')">Cancel</button></div>`}`;
+}
+function confirmVoicePayment() {
+  const p = S.payment;
+  if (!p) return go("home");
+  let left = Math.min(p.amount, pend(p.name));
+  for (const b of D.bills.filter((x) => x.name == p.name && !x.cancelled && x.total > x.paid).sort((a,b) => a.ts-b.ts)) {
+    const amount = Math.min(left, b.total - b.paid); addPay(b, amount); left -= amount;
+    if (!left) break;
+  }
+  save();
+  S.payment = null;
+  return ans(`${p.name} se ${p.amount - left} rupaye mile. Ab ${pend(p.name)} rupaye baaki hai.`);
+}
+if (typeof addEventListener === "function") addEventListener("online", () => draw());
+if (typeof addEventListener === "function") addEventListener("offline", () => draw());
 let idle,
   heard = "";
 function openSheet() {
@@ -336,10 +357,10 @@ function vQuick() {
       .slice(0, 8)
       .map(
         (n) =>
-          `<button class="chip ${q.name == n ? "sel" : ""}" onclick="S.qk.name='${n}';draw()">${n}</button>`,
+          `<button class="chip ${q.name == n ? "sel" : ""}" onclick="S.qk.name=${jsArg(n)};draw()">${esc(n)}</button>`,
       )
       .join("")}</div>
-  <input class=inp placeholder="Ya naya naam likho" value="${q.name}" oninput="S.qk.name=clean(this.value)"></section>
+  <input class=inp placeholder="Ya naya naam likho" value="${esc(q.name)}" oninput="S.qk.name=clean(this.value)"></section>
   <section class=card><h3>Kaam</h3><div class=chips>${jobs.map((j) => `<button class="chip ${q.job == j ? "sel" : ""}" onclick="S.qk.job='${j}';draw()">${j}</button>`).join("")}</div></section>
   <section class=card><h3>Amount</h3><div class=amt style="color:var(--ink)">${q.amt ? rs(q.amt) : "₹0"}</div><div class=pad>${[1, 2, 3, 4, 5, 6, 7, 8, 9, "00", 0, "⌫"].map((k) => `<button onclick="padk('${k}')">${k}</button>`).join("")}</div></section>
   <button class="btn grn" onclick="quickGo()">Aage badho</button><button class="btn ghost" onclick="go('home')">Cancel</button></div>`
@@ -369,9 +390,9 @@ function quickGo() {
   });
 }
 function statement(n) {
-  const bs = D.bills.filter((b) => b.name == n).sort((a, b) => a.ts - b.ts);
+  const bs = D.bills.filter((b) => b.name == n && !b.cancelled).sort((a, b) => a.ts - b.ts);
   const t =
-    `${D.shop}\nHisab: ${n}\n` +
+    `${D.shop}${D.owner ? " · " + D.owner : ""}${D.upi ? "\nUPI: " + D.upi : ""}\nHisab: ${n}\n` +
     bs
       .map(
         (b) =>
@@ -415,19 +436,15 @@ function handle(raw) {
     return ans(o.length ? o.map((n) => `${n} ${pend(n)}`).join(", ") + " rupaye baaki hai." : "Kisi ka baaki nahi hai.");
   }
   if (/(bhej|bheji|send|share|whats|wats)/.test(x)) {
-    const b = [...D.bills].reverse().find((y) => !nm || y.name == nm);
+    const b = [...D.bills].reverse().find((y) => !y.cancelled && (!nm || y.name == nm));
     if (!b) return ans("Koi bill nahi mila.");
     say(`${b.name} ka bill WhatsApp par bhej raha hoon.`, D.lang);
     return setTimeout(() => sendWA(b), 1800);
   }
   if (nm && amt && /diye|diya|mile|mila|jama|de diy/.test(x) && !/labour|material|bill|repair|kaam/.test(x)) {
-    let left = Math.min(Number(amt), pend(nm));
-    if (!left) return ans(`${nm} ka kuch baaki nahi hai.`);
-    for (const b of D.bills.filter((y) => y.name == nm && y.total > y.paid)) {
-      const a = Math.min(left, b.total - b.paid); addPay(b, a); left -= a;
-    }
-    save();
-    return ans(`${nm} se ${Math.min(Number(amt), pend(nm) + Number(amt))} rupaye mile. Ab ${pend(nm)} rupaye baaki hai.`);
+    const amount = Math.min(Number(amt), pend(nm));
+    if (!amount) return ans(`${nm} ka kuch baaki nahi hai.`);
+    return go("payment-confirm", { payment: { name: nm, amount, pending: pend(nm) - amount } });
   }
   if (/kitna baaki|baaki kitna/.test(x) && !nm)
     return ans(`Kul ${pend()} rupaye baaki hai.`);
@@ -470,7 +487,7 @@ const toItems = (p) => {
 function editor(title, fields, save, dict) {
   return (
     head(title, "Likho ya bolo") +
-    `<div class=narrow><section class=card>${fields}<div class=two>${dict ? `<button class="btn out" onclick="${dict}">${ic.mic} Bolke bharo</button>` : ""}<button class="btn grn" style="${dict ? "" : "grid-column:1/3"}" onclick="${save}">Save</button></div><p class=st>${S.msg}</p></section><button class="btn ghost" onclick="S.edit=null;S.msg='';draw()">Wapas</button></div>`
+    `<div class=narrow><section class=card>${fields}<div class=two>${dict ? `<button class="btn out" onclick="${dict}">${ic.mic} Bolke bharo</button>` : ""}<button class="btn grn" style="${dict ? "" : "grid-column:1/3"}" onclick="${save}">Save</button></div><p class=st>${esc(S.msg)}</p></section><button class="btn ghost" onclick="S.edit=null;S.msg='';draw()">Wapas</button></div>`
   );
 }
 function vConfirm() {
@@ -479,7 +496,7 @@ function vConfirm() {
   if (S.edit == "name")
     return editor(
       "Naam badlo",
-      `<input id=ed class=inp type=text value="${p.name || ""}">`,
+      `<input id=ed class=inp type=text value="${esc(p.name || "")}">`,
       "saveName()",
       "dictName()",
     );
@@ -494,7 +511,7 @@ function vConfirm() {
     const it = S.ei >= 0 ? p.items[S.ei] : { n: "", a: "" };
     return editor(
       S.ei >= 0 ? "Item badlo" : "Naya item jodo",
-      `<input id=en class=inp type=text placeholder="Item ka naam" value="${it.n}"><input id=ea class=inp type=text inputmode=numeric placeholder="Amount ₹" value="${it.a}">`,
+      `<input id=en class=inp type=text placeholder="Item ka naam" value="${esc(it.n)}"><input id=ea class=inp type=text inputmode=numeric placeholder="Amount ₹" value="${esc(it.a)}">`,
       "saveItem()",
       "dictItem()",
     );
@@ -502,7 +519,7 @@ function vConfirm() {
   const items = p.items
     .map(
       (it, i) =>
-        `<div class=itr><button class=kvb onclick="S.edit='item';S.ei=${i};S.msg='';draw()"><span class=nm>${it.n}</span><b>${rs(it.a)}</b><i>Badlo ›</i></button><button class=x aria-label="Hatao" onclick="delItem(${i})">✕</button></div>`,
+        `<div class=itr><button class=kvb onclick="S.edit='item';S.ei=${i};S.msg='';draw()"><span class=nm>${esc(it.n)}</span><b>${rs(it.a)}</b><i>Badlo ›</i></button><button class=x aria-label="Hatao" onclick="delItem(${i})">✕</button></div>`,
     )
     .join("");
   const cands = p.name
@@ -511,26 +528,26 @@ function vConfirm() {
       )
     : names();
   const sug = cands.length
-    ? `<p class=q>${p.name ? "Kya yeh grahak hai?" : "Kiska bill hai?"}</p><div class=chips>${cands.map((n) => `<button class=chip onclick="S.p.name='${n}';draw()">${n}</button>`).join("")}</div>`
+    ? `<p class=q>${p.name ? "Kya yeh grahak hai?" : "Kiska bill hai?"}</p><div class=chips>${cands.map((n) => `<button class=chip onclick="S.p.name=${jsArg(n)};draw()">${esc(n)}</button>`).join("")}</div>`
     : "";
   const act = S.ask
     ? `<p class=q>Paisa mil gaya?</p><div class=two><button class="btn grn" onclick="pay('f')">Mil gaya</button><button class="btn rd" onclick="pay('n')">Nahi mila</button></div><button class="btn out" onclick="pay('h')">Aadha mila</button>`
     : `<button class="btn grn" ${p.name && p.total ? "" : "disabled"} onclick="ok()">${S.editNo ? "Save karo" : "Haan, sahi hai"}</button>`;
   const del = S.editNo
-    ? `<button class="btn out rdt" onclick="delBill()">Bill delete karo</button>`
+    ? `<button class="btn out rdt" onclick="delBill()">Bill cancel karo</button>`
     : "";
-  const back = S.editNo ? `go('cust',{name:'${S.back}'})` : "go('home')";
+  const back = S.editNo ? `go('cust',{name:${JSON.stringify(String(S.back || ""))}})` : "go('home')";
   return (
     head(
       S.editNo ? "Bill #" + S.editNo + " badlo" : "Bill pakka karo",
       "Item badlo, hatao ya naya jodo",
     ) +
     `<div class=narrow>${S.raw ? `<small class=mut>Suna: “${esc(S.raw)}”</small>` : ""}<section class="card ${big ? "warn" : ""}">
-  <button class=kvb onclick="S.edit='name';S.msg='';draw()"><span>Naam</span><b>${p.name || "—"}</b><i>Badlo ›</i></button>${items}
+  <button class=kvb onclick="S.edit='name';S.msg='';draw()"><span>Naam</span><b>${esc(p.name || "—")}</b><i>Badlo ›</i></button>${items}
   <button class="btn out sm" onclick="S.edit='item';S.ei=-1;S.msg='';draw()">+ Item jodo</button>
-  <button class=kvb onclick="S.p.gst=[0,5,12,18,28][([0,5,12,18,28].indexOf(S.p.gst)+1)%5];S.p.total=tot(S.p);draw()"><span>GST</span><b>${p.gst ? "18%" : "Nahi"}</b><i>Badlo ›</i></button>${kv("Total", rs(p.total), "tot")}
-  ${S.editNo ? `<button class=kvb onclick="S.edit='paid';S.msg='';draw()"><span>Mila</span><b>${rs(Math.min(p.paid < 0 ? p.total : p.paid, p.total))}</b><i>Badlo ›</i></button>` : ""}</section>
-  ${big ? "<p class=st>Bahut bada amount. Pakka?</p>" : ""}${sug}${act}${del}<button class="btn ghost" onclick="${back}">Cancel</button></div>`
+   <button class=kvb onclick="S.p.gst=[0,5,12,18,28][([0,5,12,18,28].indexOf(S.p.gst)+1)%5];S.p.total=tot(S.p);draw()"><span>GST</span><b>${p.gst ? p.gst + "%" : "Nahi"}</b><i>Badlo ›</i></button>${kv("Total", rs(p.total), "tot")}
+   <button class=kvb onclick="S.edit='paid';S.msg='';draw()"><span>Mila</span><b>${rs(Math.min(p.paid < 0 ? p.total : p.paid, p.total))}</b><i>Badlo ›</i></button></section>
+  ${big ? "<p class=st>Bahut bada amount. Pakka?</p>" : ""}${sug}${act}${del}<button class="btn ghost" onclick="${esc(back)}">Cancel</button></div>`
   );
 }
 function fillWhenHeard(fn) {
@@ -621,6 +638,8 @@ function fin() {
     job = p.items.map((i) => i.n).join(", ") || "kaam";
   if (S.editNo) {
     const b = D.bills.find((x) => x.no == S.editNo);
+    const oldPays = b.pays || (b.paid ? [{ a: b.paid, ts: b.ts }] : []);
+    const oldPaid = oldPays.reduce((s, item) => s + item.a, 0);
     Object.assign(b, {
       name: p.name,
       job,
@@ -629,6 +648,19 @@ function fin() {
       total: p.total,
       paid: paidAmt,
     });
+    const pays = oldPays.map((item) => ({ ...item }));
+    let diff = paidAmt - oldPaid;
+    if (diff < 0) {
+      for (let i = pays.length - 1; i >= 0 && diff < 0; i--) {
+        const reduction = Math.min(pays[i].a, -diff);
+        pays[i].a -= reduction; diff += reduction;
+      }
+      b.pays = pays.filter((item) => item.a > 0);
+    } else if (diff > 0 && pays.length) {
+      pays[pays.length - 1].a += diff;
+      b.pays = pays;
+    } else if (diff > 0) b.pays = [{ a: diff, ts: Date.now() }];
+    else b.pays = pays;
     save();
     return go("bill", { b });
   }
@@ -652,7 +684,7 @@ function fin() {
   say("Bill taiyaar. WhatsApp pe bhejo?", D.lang);
 }
 const bmsg = (b) =>
-  `${D.shop}\nBill #${b.no} (${b.date})\nGrahak: ${b.name}\n${b.job}: ${rs(b.total)}\nMila: ${rs(b.paid)}\n${b.paid >= b.total ? "Dhanyavad!" : "Baaki: " + rs(b.total - b.paid)}`;
+  `${D.shop}${D.owner ? "\nOwner: " + D.owner : ""}${D.upi ? "\nUPI: " + D.upi : ""}\nBill #${b.no} (${b.date})\nGrahak: ${b.name}\n${b.job}: ${rs(b.total)}\nMila: ${rs(b.paid)}\n${b.paid >= b.total ? "Dhanyavad!" : "Baaki: " + rs(b.total - b.paid)}`;
 function setPhone(v) {
   const d = v.replace(/\D/g, ""),
     ph = d.length == 10 ? "91" + d : d;
@@ -662,14 +694,19 @@ function setPhone(v) {
   S.b.phone = ph;
   save();
 }
+function setCustomerPhone(name, v) {
+  const d = String(v).replace(/\D/g, ""), ph = d.length == 10 ? "91" + d : d;
+  D.bills.forEach((b) => { if (b.name == name) b.phone = ph; });
+  save(); draw();
+}
 function vBill() {
   const b = S.b,
     done = b.paid >= b.total;
   return (
     head("Bill #" + b.no, "Taiyaar hai") +
-    `<div class=narrow><section class="card bill"><h3>${D.shop}</h3>${kv("Tarikh", b.date)}${kv("Grahak", b.name)}${(b.items || [{ n: b.job, a: b.total }]).map((i) => kv(i.n, rs(i.a))).join("")}${kv("Total", rs(b.total), "tot")}${kv("Mila", rs(b.paid), "g")}${b.total > b.paid ? kv("Baaki", rs(b.total - b.paid), "r") : ""}
+    `<div class=narrow><section class="card bill"><h3>${esc(D.shop)}</h3>${kv("Tarikh", b.date)}${kv("Grahak", b.name)}${(b.items || [{ n: b.job, a: b.total }]).map((i) => kv(i.n, rs(i.a))).join("")}${kv("Total", rs(b.total), "tot")}${kv("Mila", rs(b.paid), "g")}${b.total > b.paid ? kv("Baaki", rs(b.total - b.paid), "r") : ""}
   <div class="stamp ${done ? "g" : "r"}">${done ? "PAID" : "BAAKI " + rs(b.total - b.paid)}</div></section>
-  <section class=card><h3>Grahak ka WhatsApp number</h3><input class=inp type=tel inputmode=numeric maxlength=13 placeholder="10 digit number" value="${(b.phone || "").replace(/^91/, "")}" oninput="setPhone(this.value)"><small class=mut>Number nahi doge to WhatsApp me contact khud chunna padega.</small></section>
+  <section class=card><h3>Grahak ka WhatsApp number</h3><input class=inp type=tel inputmode=numeric maxlength=13 placeholder="10 digit number" value="${esc((b.phone || "").replace(/^91/, ""))}" oninput="setPhone(this.value)"><small class=mut>Number nahi doge to WhatsApp me contact khud chunna padega.</small></section>
   <button class="btn grn" onclick="wa()">${ic.send} WhatsApp pe bhejo</button><div class=two><button class="btn out" onclick="shareBill()">Share</button><button class="btn out" onclick="copyBill()">Copy</button></div>
   <button class="btn out" onclick="window.print()">${ic.dl} PDF download</button><button class="btn ghost" onclick="go('home')">Naya bill</button></div>`
   );
@@ -691,9 +728,11 @@ function copyBill() {
     .then(() => alert("Bill ka message copy ho gaya"));
 }
 function remind(n) {
-  const b = D.bills.find((x) => x.name == n);
+  const b = D.bills.find((x) => x.name == n && !x.cancelled);
+  if (!b) return;
+  const details = `${D.shop}${D.owner ? " · " + D.owner : ""}${D.upi ? " · UPI: " + D.upi : ""}`;
   window.open(
-    `https://wa.me/${b.phone}?text=${encodeURIComponent(`Namaste ${n}, ${rs(pend(n))} baaki hai. Kripya jaldi bhej dein. Dhanyavad – ${D.shop}`)}`,
+    `https://wa.me/${b.phone}?text=${encodeURIComponent(`Namaste ${n}, ${rs(pend(n))} baaki hai. Kripya jaldi bhej dein. Dhanyavad – ${details}`)}`,
     "_blank",
   );
   ans(`${n} ko yaad dilane ka message khul gaya.`);
@@ -701,7 +740,7 @@ function remind(n) {
 function paid(n) {
   if (!confirm(`${n} ke saare bill (${rs(pend(n))}) paid karne hain?`)) return;
   D.bills.forEach((b) => {
-    if (b.name == n) addPay(b, b.total - b.paid);
+    if (b.name == n && !b.cancelled) addPay(b, b.total - b.paid);
   });
   save();
   draw();
@@ -711,7 +750,7 @@ function viewBill(no) {
 }
 function editBillNo(no) {
   const b = D.bills.find((x) => x.no == no);
-  if (!b) return;
+  if (!b || b.cancelled) return;
   const items =
     b.items ||
     (b.labour != null
@@ -733,8 +772,9 @@ function editBillNo(no) {
 }
 function payBill(no) {
   const b = D.bills.find((x) => x.no == no),
-    rem = b.total - b.paid,
-    v = prompt("Kitna paisa mila? (baaki " + rs(rem) + ")", rem);
+    rem = b && !b.cancelled ? b.total - b.paid : 0;
+  if (!b || b.cancelled) return;
+  const v = prompt("Kitna paisa mila? (baaki " + rs(rem) + ")", rem);
   if (v === null) return;
   addPay(b, Math.max(0, Math.min(numFrom(v), rem)));
   save();
@@ -743,8 +783,8 @@ function payBill(no) {
 function delBill(no) {
   no = no || S.editNo;
   const b = D.bills.find((x) => x.no == no);
-  if (!b || !confirm("Yeh bill delete karna hai?")) return;
-  D.bills = D.bills.filter((x) => x.no != no);
+  if (!b || b.cancelled || !confirm("Yeh bill cancel karna hai? Bill history me rahega.")) return;
+  b.cancelled = true; b.cancelledAt = Date.now();
   save();
   D.bills.some((x) => x.name == b.name)
     ? go("cust", { name: b.name })
@@ -762,7 +802,7 @@ function vKhata() {
       .map((n) => {
         const q = pend(n),
           c = D.bills.filter((b) => b.name == n).length;
-        return `<section class="card tap" onclick="go('cust',{name:'${n}'})"><div class=li>${av(n)}<div class=gr><b>${n}</b><small>${c} bill</small></div><div class=am><b class="${q ? "r" : "g"}">${q ? rs(q) : "Clear"}</b><small>Dekho ›</small></div></div></section>`;
+        return `<section class="card tap" onclick="go('cust',{name:${jsArg(n)}})"><div class=li>${av(n)}<div class=gr><b>${esc(n)}</b><small>${c} bill</small></div><div class=am><b class="${q ? "r" : "g"}">${q ? rs(q) : "Clear"}</b><small>Dekho ›</small></div></div></section>`;
       })
       .join("")}</div>`
   );
@@ -770,28 +810,28 @@ function vKhata() {
 function vCust() {
   const n = S.name,
     bs = D.bills.filter((b) => b.name == n).sort((a, b) => b.ts - a.ts),
-    q = pend(n);
-  return `<header class=top><div><small>Khata</small><h1>${n}</h1></div><button class=pillb onclick="go('khata')">‹ Wapas</button></header><div class=narrow><section class=hero><small>Baaki</small><div class=amt>${rs(q)}</div></section>
-  ${q ? `<div class=two><button class="btn out sm" onclick="remind('${n}')">Yaad dilao</button><button class="btn grn sm" onclick="paid('${n}')">Sab clear karo</button></div>` : ""}
+    active = bs.filter((b) => !b.cancelled), q = pend(n), billed = active.reduce((s, b) => s + b.total, 0), received = active.reduce((s, b) => s + b.paid, 0), phone = (bs.find((b) => b.phone) || {}).phone || "";
+  return `<header class=top><div><small>Khata · Customer profile</small><h1>${esc(n)}</h1></div><button class=pillb onclick="go('khata')">‹ Wapas</button></header><div class=narrow><section class=card><label>Phone number</label><input class=inp type=tel inputmode=numeric value="${esc(phone.replace(/^91/, ""))}" onchange="setCustomerPhone(${jsArg(n)},this.value)"></section><section class=card>${kv("Total billed", rs(billed))}${kv("Received", rs(received), "g")}${kv("Pending", rs(q), "r")}</section>
+  ${q ? `<div class=two><button class="btn out sm" onclick="remind(${jsArg(n)})">Yaad dilao</button><button class="btn grn sm" onclick="paid(${jsArg(n)})">Sab clear karo</button></div>` : ""}
   ${bs
     .map(
       (
-        b,
-      ) => `<section class=card><div class=li><div class=gr><b>${b.job}</b><small>Bill #${b.no} · ${b.date}</small></div><div class=am><b>${rs(b.total)}</b>${pill(b)}</div></div>
-  <div class=three><button class="btn out sm" onclick="editBillNo(${b.no})">Badlo</button>${b.paid < b.total ? `<button class="btn grn sm" onclick="payBill(${b.no})">Paisa mila</button>` : `<button class="btn out sm" onclick="viewBill(${b.no})">Dekho</button>`}<button class="btn out sm rdt" onclick="delBill(${b.no})">Delete</button></div></section>`,
+         b,
+      ) => `<section class=card><div class=li><div class=gr><b>${esc(b.job)}</b><small>Bill #${b.no} · ${esc(b.date)}</small></div><div class=am><b>${rs(b.total)}</b>${pill(b)}</div></div>
+  ${b.cancelled ? "" : `<div class=three><button class="btn out sm" onclick="editBillNo(${b.no})">Badlo</button>${b.paid < b.total ? `<button class="btn grn sm" onclick="payBill(${b.no})">Paisa mila</button>` : `<button class="btn out sm" onclick="viewBill(${b.no})">Dekho</button>`}<button class="btn out sm rdt" onclick="delBill(${b.no})">Cancel bill</button></div>`}<small>Payment history: ${(b.pays || (b.paid ? [{a:b.paid,ts:b.ts}] : [])).map((p) => `${rs(p.a)} · ${new Date(p.ts).toLocaleDateString("en-IN")}`).join(", ") || "None"}</small></section>`,
     )
     .join("")}
-  <button class="btn out" onclick="statement('${n}')">WhatsApp pe hisab bhejo</button><button class=btn onclick="go('home')">+ Naya bill</button></div>`;
+  <button class="btn out" onclick="statement(${jsArg(n)})">WhatsApp pe hisab bhejo</button><button class=btn onclick="go('home')">+ Naya bill</button></div>`;
 }
 function vKamai() {
   const m = new Date().getMonth(),
-    bs = D.bills.filter((b) => new Date(b.ts).getMonth() == m);
+    bs = D.bills.filter((b) => !b.cancelled && new Date(b.ts).getMonth() == m);
   const tb = bs.reduce((s, b) => s + b.total, 0),
     tc = recv(MONTH());
-  const top = names()
+    const top = names()
     .map((n) => [
       n,
-      D.bills.filter((b) => b.name == n).reduce((s, b) => s + b.total, 0),
+      D.bills.filter((b) => b.name == n && !b.cancelled).reduce((s, b) => s + b.total, 0),
     ])
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3);
@@ -805,7 +845,7 @@ function vKamai() {
         year: "numeric",
       }),
     ) +
-    `<div class=narrow><section class=card><h3>${D.shop} · Income statement</h3><div class=tiles>${t("Total bill", rs(tb))}${t("Mila", rs(tc), "g")}${t("Baaki", rs(tb - tc), "r")}${t("Kaam", bs.length)}${t("Is hafte mila", rs(recv(WEEK())), "g")}</div></section>
+    `<div class=narrow><section class=card><h3>${esc(D.shop)} · Income statement</h3><div class=tiles>${t("Total bill", rs(tb))}${t("Mila", rs(tc), "g")}${t("Baaki", rs(tb - tc), "r")}${t("Kaam", bs.length)}${t("Is hafte mila", rs(recv(WEEK())), "g")}</div></section>
   <section class=card><h3>Kiske baaki hai</h3>${owers().map((n) => kv(n, rs(pend(n)))).join("") || "<small>Sab paid</small>"}</section>
   <section class=card><h3>Top grahak</h3>${top.map((x) => kv(x[0], rs(x[1]))).join("")}</section><button class="btn out" onclick="window.print()">${ic.dl} Income statement PDF</button></div>`
   );
