@@ -47,6 +47,18 @@ const pend = (n) =>
     .filter((b) => !n || b.name == n)
     .reduce((s, b) => s + b.total - b.paid, 0);
 const save = () => K.save(D);
+// Every payment is stored with its own date, so "this week / this month" is exact.
+const addPay = (b, a) => {
+  if (a > 0) { (b.pays = b.pays || []).push({ a, ts: Date.now() }); b.paid += a; }
+};
+const recv = (from, n) =>
+  D.bills.filter((b) => !n || b.name == n).reduce((s, b) =>
+    s + (b.pays || (b.paid ? [{ a: b.paid, ts: b.ts }] : [])).filter((p) => p.ts >= from).reduce((t, p) => t + p.a, 0), 0);
+const WEEK = () => Date.now() - 6048e5, MONTH = () => new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
+const owers = () => names().filter((n) => pend(n) > 0).sort((a, b) => pend(b) - pend(a));
+function sendWA(b) {
+  location.href = `https://wa.me/${b.phone || ""}?text=${encodeURIComponent(bmsg(b))}`;
+}
 const av = (n) =>
   `<i class=av style="background:${AVC[[...n].reduce((s, c) => s + c.charCodeAt(0), 0) % 5]}">${n[0]}</i>`;
 const pill = (b) =>
@@ -339,12 +351,32 @@ function handle(raw) {
   fails = 0;
   if (/kitna baaki|baaki kitna/.test(x) && nm)
     return ans(`${nm} ka ${pend(nm)} rupaye baaki hai.`);
-  if (/hafte|kamaya/.test(x)) {
-    const w = D.bills
-      .filter((b) => Date.now() - b.ts < 6048e5)
-      .reduce((s, b) => s + b.paid, 0);
-    return ans(`Is hafte ${w} rupaye mile.`);
+  const amt = (x.match(/\d[\d,]*/) || [""])[0].replace(/,/g, "");
+  if (/mahine|month/.test(x) && /kamaya|kamai|mila|mile/.test(x))
+    return ans(`Is mahine ${recv(MONTH())} rupaye mile. Total ${pend()} rupaye baaki hai.`);
+  if (/hafte|kamaya/.test(x))
+    return ans(`Is hafte ${recv(WEEK())} rupaye mile.`);
+  if (/(kiske|kisse|kis kis|kaun).*baaki|baaki.*(kiske|kisse|kaun)/.test(x)) {
+    const o = owers().slice(0, 3);
+    return ans(o.length ? o.map((n) => `${n} ${pend(n)}`).join(", ") + " rupaye baaki hai." : "Kisi ka baaki nahi hai.");
   }
+  if (/(bhej|bheji|send|share|whats|wats)/.test(x)) {
+    const b = [...D.bills].reverse().find((y) => !nm || y.name == nm);
+    if (!b) return ans("Koi bill nahi mila.");
+    say(`${b.name} ka bill WhatsApp par bhej raha hoon.`, D.lang);
+    return setTimeout(() => sendWA(b), 1800);
+  }
+  if (nm && amt && /diye|diya|mile|mila|jama|de diy/.test(x) && !/labour|material|bill|repair|kaam/.test(x)) {
+    let left = Math.min(Number(amt), pend(nm));
+    if (!left) return ans(`${nm} ka kuch baaki nahi hai.`);
+    for (const b of D.bills.filter((y) => y.name == nm && y.total > y.paid)) {
+      const a = Math.min(left, b.total - b.paid); addPay(b, a); left -= a;
+    }
+    save();
+    return ans(`${nm} se ${Math.min(Number(amt), pend(nm) + Number(amt))} rupaye mile. Ab ${pend(nm)} rupaye baaki hai.`);
+  }
+  if (/kitna baaki|baaki kitna/.test(x) && !nm)
+    return ans(`Kul ${pend()} rupaye baaki hai.`);
   if (/yaa?d dil/.test(x) && nm) return remind(nm);
   const p = parse(t);
   if (!p.total) return fail(raw);
@@ -556,6 +588,7 @@ function fin() {
     gst: p.gst,
     total: p.total,
     paid: paidAmt,
+    pays: paidAmt > 0 ? [{ a: paidAmt, ts: Date.now() }] : [],
     ts: Date.now(),
     date: new Date().toLocaleDateString("en-IN"),
   };
@@ -614,7 +647,7 @@ function remind(n) {
 function paid(n) {
   if (!confirm(`${n} ke saare bill (${rs(pend(n))}) paid karne hain?`)) return;
   D.bills.forEach((b) => {
-    if (b.name == n) b.paid = b.total;
+    if (b.name == n) addPay(b, b.total - b.paid);
   });
   save();
   draw();
@@ -649,7 +682,7 @@ function payBill(no) {
     rem = b.total - b.paid,
     v = prompt("Kitna paisa mila? (baaki " + rs(rem) + ")", rem);
   if (v === null) return;
-  b.paid += Math.max(0, Math.min(numFrom(v), rem));
+  addPay(b, Math.max(0, Math.min(numFrom(v), rem)));
   save();
   draw();
 }
@@ -700,7 +733,7 @@ function vKamai() {
   const m = new Date().getMonth(),
     bs = D.bills.filter((b) => new Date(b.ts).getMonth() == m);
   const tb = bs.reduce((s, b) => s + b.total, 0),
-    tc = bs.reduce((s, b) => s + b.paid, 0);
+    tc = recv(MONTH());
   const top = names()
     .map((n) => [
       n,
@@ -718,7 +751,8 @@ function vKamai() {
         year: "numeric",
       }),
     ) +
-    `<div class=narrow><section class=card><h3>${D.shop} · Income statement</h3><div class=tiles>${t("Total bill", rs(tb))}${t("Mila", rs(tc), "g")}${t("Baaki", rs(tb - tc), "r")}${t("Kaam", bs.length)}</div></section>
+    `<div class=narrow><section class=card><h3>${D.shop} · Income statement</h3><div class=tiles>${t("Total bill", rs(tb))}${t("Mila", rs(tc), "g")}${t("Baaki", rs(tb - tc), "r")}${t("Kaam", bs.length)}${t("Is hafte mila", rs(recv(WEEK())), "g")}</div></section>
+  <section class=card><h3>Kiske baaki hai</h3>${owers().map((n) => kv(n, rs(pend(n)))).join("") || "<small>Sab paid</small>"}</section>
   <section class=card><h3>Top grahak</h3>${top.map((x) => kv(x[0], rs(x[1]))).join("")}</section><button class="btn out" onclick="window.print()">${ic.dl} Income statement PDF</button></div>`
   );
 }
