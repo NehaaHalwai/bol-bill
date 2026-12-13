@@ -17,6 +17,7 @@ const runBuild = (env) =>
 try {
   for (const p of ["scripts", "src", "fonts", "icons"]) mkdir(p);
   fs.writeFileSync(path.join(root, "index.html"), "<!doctype html>");
+  fs.writeFileSync(path.join(root, "download.html"), '<a href="__APK_URL__">APK</a>');
   fs.writeFileSync(path.join(root, "manifest.json"), "{}");
   fs.copyFileSync(
     path.join(__dirname, "../scripts/build-www.js"),
@@ -36,6 +37,7 @@ try {
   env.API_URL = "https://api.placeholder.test/";
   env.SUPABASE_URL = "https://placeholder-project.supabase.co";
   env.SUPABASE_ANON_KEY = "placeholder-anon-key";
+  env.APK_URL = "https://github.com/example/bol-bill/releases/download/v1/bol-bill.apk";
   let result = runBuild(env);
   assert.strictEqual(result.status, 0, result.stderr || result.stdout);
   let built = fs.readFileSync(path.join(root, "www/src/config.js"), "utf8");
@@ -50,12 +52,14 @@ try {
   assert.strictEqual(browser.BB_SUPABASE_ANON_KEY, env.SUPABASE_ANON_KEY);
   assert.strictEqual(browser.BB_SB.url, env.SUPABASE_URL);
   assert.strictEqual(browser.BB_SB.key, env.SUPABASE_ANON_KEY);
+  assert.match(fs.readFileSync(path.join(root, "www/download.html"), "utf8"), new RegExp(env.APK_URL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   assert.strictEqual(fs.readFileSync(path.join(root, "src/config.js"), "utf8"), sourceConfig);
   console.log("PASS build embeds placeholder Supabase environment values");
 
   delete env.SUPABASE_URL;
   delete env.SUPABASE_ANON_KEY;
   delete env.API_URL;
+  delete env.APK_URL;
   result = runBuild(env);
   assert.strictEqual(result.status, 0, result.stderr || result.stdout);
   built = fs.readFileSync(path.join(root, "www/src/config.js"), "utf8");
@@ -68,6 +72,7 @@ try {
   assert.strictEqual(emptyBrowser.BB_API, "");
   assert.strictEqual(emptyBrowser.BB_SUPABASE_URL, "");
   assert.strictEqual(emptyBrowser.BB_SUPABASE_ANON_KEY, "");
+  assert.match(fs.readFileSync(path.join(root, "www/download.html"), "utf8"), /href=""/);
   console.log("PASS build leaves Supabase config empty when environment is absent");
 } finally {
   fs.rmSync(root, { recursive: true, force: true });
