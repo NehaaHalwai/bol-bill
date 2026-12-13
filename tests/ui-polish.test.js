@@ -20,7 +20,7 @@ store.bolbill2 = JSON.stringify({ lang: "hg", shop: "Kale & Sons", owner: "Neha"
   { no: 1, name: "Ramesh", phone: "919876543210", job: "Fan repair", items: [{ n: "Fan", a: 2000 }], total: 2000, paid: 500, pays: [{ a: 500, ts: Date.now() }], ts: Date.now(), date: "today" },
   { no: 2, name: "Asha", job: "Wiring", total: 1000, paid: 0, pays: [], ts: Date.now(), date: "today" },
 ] });
-for (const f of ["numbers", "deva", "parser", "config", "cloud-config", "cloud", "khata", "voice", "diag", "stats", "i18n", "upi"]) load(f);
+for (const f of ["numbers", "deva", "parser", "config", "cloud-config", "cloud", "khata", "voice", "diag", "stats", "stock", "i18n", "upi"]) load(f);
 load("qrcode", fs.readFileSync(__dirname + "/../src/vendor/qrcode.js", "utf8"));
 load("app");
 vm.runInContext("say = (m) => { window.spoken = m }", c);

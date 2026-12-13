@@ -27,5 +27,16 @@
 {"t":"2 laptop becha Ramesh ko 45000","type":"stock","intent":"sell","qty":2,"rate":45000,"item":"laptop","customer":"Ramesh"},
 {"t":"kitne laptop bache","type":"stock","intent":"stock","item":"laptop"},
 {"t":"sabse zyada kya bika","type":"stock","intent":"bestSellers"},
-{"t":"kya khatam ho raha hai","type":"stock","intent":"lowStock"}
+{"t":"kya khatam ho raha hai","type":"stock","intent":"lowStock"},
+{"t":"कितने laptop बचे","type":"stock","intent":"stock","item":"laptop"},
+{"t":"सबसे ज़्यादा क्या बिका","type":"stock","intent":"bestSellers"},
+{"t":"क्या खत्म हो रहा है","type":"stock","intent":"lowStock"},
+{"t":"२ laptop विकले Ramesh ला ४५०००","type":"stock","intent":"sell","qty":2,"rate":45000,"item":"laptop","customer":"Ramesh"},
+{"t":"4 laptop kharide","type":"stock","intent":"buy","qty":4,"item":"laptop","missing":["rate"]},
+{"t":"laptop becha Ramesh ko 45000","type":"stock","intent":"sell","rate":45000,"item":"laptop","customer":"Ramesh","missing":["qty"]},
+{"t":"10 laptops purchased at 40000 each","type":"stock","intent":"buy","qty":10,"rate":40000,"item":"laptop"},
+{"t":"2 laptops sold to Ramesh at 45000","type":"stock","intent":"sell","qty":2,"rate":45000,"item":"laptop","customer":"Ramesh"},
+{"t":"how many laptops are left","type":"stock","intent":"stock","item":"laptop"},
+{"t":"what sold the most","type":"stock","intent":"bestSellers"},
+{"t":"what is running low","type":"stock","intent":"lowStock"}
 ]

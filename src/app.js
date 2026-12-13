@@ -214,7 +214,7 @@ async function authGo() {
       await Cloud.signUp(email, pw);
       const p = { owner_name: (S.signup || {}).owner, shop_name: v("a_shop") || (S.signup || {}).owner, trade: v("a_trade"), phone: v("a_phone"), upi: v("a_upi"), lang: v("a_lang") || "hg" };
       await Cloud.saveProfile(p);
-      localStorage["bolbill2:" + Cloud.uid()] = JSON.stringify({ lang: p.lang, shop: p.shop_name, owner: p.owner_name, trade: p.trade, phone: p.phone, upi: p.upi, qrImage: (S.signup || {}).qrImage || "", bills: [] });
+      localStorage["bolbill2:" + Cloud.uid()] = JSON.stringify({ lang: p.lang, shop: p.shop_name, owner: p.owner_name, trade: p.trade, phone: p.phone, upi: p.upi, qrImage: (S.signup || {}).qrImage || "", bills: [], items: Stock.starterItems(p.trade).map((i) => ({ ...i, id: stockId() })), moves: [] });
     } else {
       await Cloud.signIn(email, pw);
       const k = "bolbill2:" + Cloud.uid(), cloud = await Cloud.pull();
@@ -255,6 +255,8 @@ function draw() {
     "payment-confirm": vPaymentConfirm,
     quick: vQuick,
     diag: vDiag,
+    inventory: vInventory,
+    "stock-confirm": vStockConfirm,
   }[S.scr];
   const offline = typeof navigator !== "undefined" && navigator.onLine === false ? `<section class="card warn" role=status>Offline. Cloud backup internet aate hi dobara hoga.</section>` : "";
   const engine = S.engineStatus ? `<section class="card stt-engine" role=status>${esc(S.engineStatus)}</section>` : "";
@@ -327,6 +329,52 @@ function custRows() {
     )
     .join("");
 }
+const stockId = () => (typeof crypto !== "undefined" && crypto.randomUUID ? crypto.randomUUID() : "i" + Date.now() + Math.random().toString(36).slice(2, 8));
+function stockValue(name) { return (D.items || []).find((i) => i.name.toLowerCase() === String(name || "").toLowerCase()); }
+function addInventoryItem() {
+  const name = document.getElementById("stock_name").value.trim(), unit = document.getElementById("stock_unit").value.trim() || "piece", low = numFrom(document.getElementById("stock_low").value);
+  if (!name) return;
+  if (!D.items) D.items = [];
+  const existing = stockValue(name);
+  if (existing) { existing.unit = unit; existing.low = low; }
+  else D.items.push({ id: stockId(), name: clean(name), unit: clean(unit), low });
+  save(); draw();
+}
+function stockDraftInput(key, value) { if (S.stockDraft) { S.stockDraft[key] = value; if (key === "itemName") S.stockDraft.item = null; S.stockOverstockArmed = false; const total = document.getElementById("stock_total"); if (total) total.textContent = rs((Number(S.stockDraft.qty) || 0) * (Number(S.stockDraft.rate) || 0)); } }
+function confirmStockChange(allowShort = false) {
+  const d = S.stockDraft || {}, qty = Number(d.qty), rate = Number(d.rate), name = String(d.itemName || "").trim();
+  if (!name || !(qty > 0) || !(rate >= 0) || d.qty === null || d.rate === null || d.rate === "") { S.msg = tr("inventory.missing"); return draw(); }
+  let item = d.item && D.items.find((i) => i.id === d.item) || stockValue(name);
+  if (!item) { item = { id: stockId(), name: clean(name), unit: "piece", low: 0 }; D.items.push(item); }
+  if (d.intent === "sell") {
+    const check = Stock.canSell(item, D.moves || [], qty);
+    if (!check.ok && !allowShort) { S.stockShortage = check; S.stockOverstockArmed = true; S.msg = tr("inventory.overstock", { available: check.available, shortage: check.shortage }); return draw(); }
+    if (!check.ok && allowShort && !S.stockOverstockArmed) return;
+  }
+  D.moves.push({ id: stockId(), item: item.id, type: d.intent, qty, rate, ts: Date.now(), customer: clean(d.customer || ""), bill: clean(d.bill || "") });
+  save(); const speech = tr("inventory.saved") + " " + tr("inventory.voiceStock", { item: item.name, qty: Stock.stockLeft(item, D.moves), unit: item.unit });
+  S.stockDraft = null; S.msg = ""; S.stockOverstockArmed = false; go("inventory"); say(speech, D.lang);
+}
+function vStockConfirm() {
+  const d = S.stockDraft || {}, item = d.item && D.items.find((i) => i.id === d.item), selectedName = item ? item.name : d.itemName || "";
+  const qty = d.qty == null ? "" : d.qty, rate = d.rate == null ? "" : d.rate;
+  const select = D.items.length ? `<label class=field>${tr("inventory.item")}<select class=inp id=stock_item onchange="setStockItem(this.value)"><option value="">${tr("inventory.item")}</option>${D.items.map((i) => `<option value="${esc(i.id)}" ${i.id === d.item ? "selected" : ""}>${esc(i.name)}</option>`).join("")}</select></label>` : "";
+  const warn = S.msg ? `<p class="st ${S.stockOverstockArmed ? "warn" : ""}" role=alert>${esc(S.msg)}</p>` : "";
+  return head(tr("inventory.confirm"), d.intent === "sell" ? tr("inventory.sell") : tr("inventory.buy")) + `<div class=narrow><section class=card>${select}<label class=field>${tr("inventory.item")}<input class=inp value="${esc(selectedName)}" oninput="stockDraftInput('itemName',this.value)"></label><label class=field>${tr("inventory.qty")}<input class=inp type=number min=0 step=any value="${esc(qty)}" oninput="stockDraftInput('qty',this.value)"></label><label class=field>${tr("inventory.rate")}<input class=inp type=number min=0 step=any value="${esc(rate)}" oninput="stockDraftInput('rate',this.value)"></label><label class=field>${tr("inventory.customer")}<input class=inp value="${esc(d.customer || "")}" oninput="stockDraftInput('customer',this.value)"></label><label class=field>${tr("inventory.bill")}<input class=inp value="${esc(d.bill || "")}" oninput="stockDraftInput('bill',this.value)"></label><p>${esc(selectedName || tr("inventory.item"))} · ${qty || "—"} × ${rate || "—"} = <b id=stock_total>${rs((Number(qty) || 0) * (Number(rate) || 0))}</b></p>${warn}<button class="btn grn" onclick="confirmStockChange(${S.stockOverstockArmed ? "true" : "false"})">${S.stockOverstockArmed ? tr("inventory.record") : tr("inventory.confirm")}</button><button class="btn ghost" onclick="go('inventory')">${tr("common.cancel")}</button></section></div>`;
+}
+function setStockItem(id) { const item = D.items.find((i) => i.id === id); if (item && S.stockDraft) { S.stockDraft.item = id; S.stockDraft.itemName = item.name; draw(); } }
+function beginStockMove(type) {
+  const itemId = document.getElementById("stock_move_item").value;
+  const qty = document.getElementById("stock_move_qty").value, rate = document.getElementById("stock_move_rate").value;
+  const item = D.items.find((i) => i.id === itemId);
+  go("stock-confirm", { stockDraft: { intent: type, item: itemId || null, itemName: item?.name || "", qty: qty ? Number(qty) : null, rate: rate ? Number(rate) : null, customer: document.getElementById("stock_customer").value.trim(), bill: document.getElementById("stock_bill").value.trim() } });
+}
+function vInventory() {
+  const items = D.items || [], moves = D.moves || [];
+  const list = items.length ? items.map((item) => { const left = Stock.stockLeft(item, moves), low = left <= item.low; return `<div class="li"><div class=gr><b>${esc(item.name)} ${low ? `<em class="pill r">${tr("inventory.lowBadge")}</em>` : ""}</b><small>${left} ${esc(item.unit)} · ${tr("inventory.value")}: ${rs(Math.max(0,left) * (Stock.averageCost(item,moves) || 0))}</small></div></div>`; }).join("") : `<div class=empty>${emptyIllustration("ledger")}<p>${tr("inventory.empty")}</p></div>`;
+  const options = items.map((i) => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("");
+  return head(tr("inventory.title"), `${tr("inventory.value")}: ${rs(Stock.valueInStock(items,moves))} · ${tr("inventory.profit")}: ${rs(Stock.profit("month",moves,items))}`) + `<div class=narrow><section class=card>${list}</section><section class=card><h2>${tr("inventory.addItem")}</h2><label class=field>${tr("inventory.item")}<input id=stock_name class=inp></label><label class=field>${tr("inventory.unit")}<input id=stock_unit class=inp value="piece"></label><label class=field>${tr("inventory.low")}<input id=stock_low class=inp type=number min=0 value=1></label><button class="btn grn" onclick="addInventoryItem()">${tr("inventory.addItem")}</button></section><section class=card><h2>${tr("inventory.buy")}</h2><label class=field>${tr("inventory.item")}<select id=stock_move_item class=inp>${options}</select></label><label class=field>${tr("inventory.qty")}<input id=stock_move_qty class=inp type=number min=0 step=any></label><label class=field>${tr("inventory.rate")}<input id=stock_move_rate class=inp type=number min=0 step=any></label><label class=field>${tr("inventory.customer")}<input id=stock_customer class=inp></label><label class=field>${tr("inventory.bill")}<input id=stock_bill class=inp></label><button class="btn out" onclick="beginStockMove('buy')">${tr("inventory.buy")}</button><button class="btn grn" onclick="beginStockMove('sell')">${tr("inventory.sell")}</button></section></div>`;
+}
 function vHome() {
   const debtors = Stats.owers(D.bills).slice(0, 5), n = debtors.length;
   const period = ["today", "week", "month"].includes(S.period) ? S.period : "today";
@@ -360,6 +408,7 @@ function vHome() {
   ${recovery}
   <section class="card money-card"><div class=section-heading><h2>Mera Hisaab</h2><small>${I18N.formatDate(Date.now(), D.lang, { weekday:"short",day:"numeric",month:"short" })}</small></div><div class=period-selector role=group aria-label="Choose period">${periodTabs}</div><div class=two period-metrics>${metric("Kamaya",earned,"g")}${metric("Baaki",pending,"r")}</div><div class=chart-heading>${tr("home.chart")}</div>${chart}<button class="btn out pucho" onclick="speakPeriod()">${ic.mic} Pucho</button></section>
   <section class="card app-example"><small>Aise bolke dekho</small><p>Bolo: Ramesh ka fan repair, labour 2000, material 1500</p></section>
+  <section class="card inventory-home"><div class=section-heading><h2>${tr("inventory.title")}</h2><button class="text-link" onclick="go('inventory')">${tr("inventory.open")}</button></div><small>${(D.items || []).length} · ${Stock.lowStock(D.items || [],D.moves || []).length} ${tr("inventory.lowBadge")}</small></section>
   <section class=card><div class=section-heading><h2>Kiske baaki hai</h2><button class="text-link compact" onclick="go('khata')">Sab dekho →</button></div>${topDebtors}</section>
   <input class=srch aria-label="Grahak dhundo" placeholder="Grahak dhundo" value="${esc(S.q || "")}" oninput="S.q=this.value;document.getElementById('cl').innerHTML=custRows()"><div class=ftabs>${ft}</div>
   <section class=card id=cl style="padding:4px 14px">${emptyBills || custRows()}</section></div>`;
@@ -586,6 +635,25 @@ function handle(raw) {
   const nm = findCust(x);
   fails = 0;
   const rawX = raw.toLowerCase();
+  const stockCmd = Stock.parseCommand(raw, D.items || []);
+  if (stockCmd.intent === "stock") {
+    const item = stockCmd.item && D.items.find((i) => i.id === stockCmd.item);
+    if (!item) return ans(tr("inventory.missing"));
+    return ans(tr("inventory.voiceStock", { item: item.name, qty: Stock.stockLeft(item, D.moves || []), unit: item.unit }));
+  }
+  if (stockCmd.intent === "lowStock") {
+    const list = Stock.lowStock(D.items || [], D.moves || []).map((i) => `${i.name} ${Stock.stockLeft(i,D.moves || [])} ${i.unit}`).join(", ") || tr("home.noDues");
+    return ans(tr("inventory.voiceLow", { list }));
+  }
+  if (stockCmd.intent === "bestSellers") {
+    const best = Stock.bestSellers("all", D.moves || [], D.items || [])[0];
+    return ans(tr("inventory.voiceBest", { item: best ? best.name : tr("inventory.empty") }));
+  }
+  if (stockCmd.intent === "buy" || stockCmd.intent === "sell") {
+    go("stock-confirm", { stockDraft: stockCmd, msg: stockCmd.missing.length ? tr("inventory.missing") : "" });
+    say(stockCmd.missing.length ? tr("inventory.missing") : `${stockCmd.itemName}, ${stockCmd.qty} × ${stockCmd.rate} = ${stockCmd.total}. ${tr("inventory.confirm")}`, D.lang);
+    return;
+  }
   const monthQuery = /(mahine|mahina|mahinyat|month|महिन्यात|महिना)/.test(rawX) && /(kamaya|kamai|mila|mile|kamavale|kamavle|कमाया|कमावले)/.test(rawX);
   const weekQuery = /(hafte|hafta|week|आठवड्यात|आठवडा)/.test(rawX) && /(kamaya|kamai|mila|mile|कमाया|कमावले)/.test(rawX);
   const todayQuery = /(aaj|आज)/.test(rawX) && /(kitna|kitne|kiti|kamaya|kamai|mila|mile|कमाया|कमावले|किती)/.test(rawX);

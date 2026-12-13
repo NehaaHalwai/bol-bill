@@ -28,7 +28,7 @@ const context = vm.createContext({
 });
 
 function load() {
-  for (const file of ["numbers", "deva", "parser", "khata", "cloud", "stats", "i18n", "upi", "diag", "qrcode", "app"]) {
+  for (const file of ["numbers", "deva", "parser", "khata", "cloud", "stats", "stock", "i18n", "upi", "diag", "qrcode", "app"]) {
     const path = file === "qrcode" ? "/../src/vendor/qrcode.js" : "/../src/" + file + ".js";
     vm.runInContext(fs.readFileSync(__dirname + path, "utf8"), context, { filename: file });
   }
@@ -78,6 +78,26 @@ assert.equal(run("D.bills[0].pays.reduce((s,p)=>s+p.a,0)"), 0, "reducing receive
 
 run("S.b={no:3,date:'3/1/2026',name:'Ramesh',job:'Pipe',total:200,paid:0,phone:'',items:[]}; bmsg(S.b)");
 assert.equal(run("bmsg(S.b).includes('Kale Repairs') && bmsg(S.b).includes('Neha') && bmsg(S.b).includes('neha@upi')"), true, "bill message includes shop, owner and UPI");
+
+run("D.items=[{id:'laptop',name:'laptop',unit:'piece',low:2}];D.moves=[];handle('10 laptop kharide 40000 each')");
+assert.equal(run("S.scr"), "stock-confirm", "stock purchase voice enters a confirmation screen");
+assert.match(root.innerHTML, /laptop/);
+assert.equal(run("D.moves.length"), 0, "voice stock change is not saved before confirmation");
+run("confirmStockChange()");
+assert.equal(run("D.moves[0].type"), "buy");
+assert.equal(run("Stock.stockLeft(D.items[0],D.moves)"), 10);
+run("handle('2 laptop becha Ramesh ko 45000')");
+assert.equal(run("S.stockDraft.customer"), "Ramesh");
+run("confirmStockChange()");
+assert.equal(run("D.moves[1].type"), "sell");
+assert.equal(run("D.moves[1].qty"), 2);
+run("handle('kitne laptop bache')");
+assert.match(run("S.msg"), /8/);
+run("handle('9 laptop becha Ramesh ko 45000');confirmStockChange()");
+assert.equal(run("D.moves.length"), 2, "short stock asks again before recording");
+assert.match(root.innerHTML, /short by 1|kam hai/i);
+run("confirmStockChange(true)");
+assert.equal(run("D.moves.length"), 3, "negative stock only follows a second explicit confirmation");
 run("remind('Ramesh')");
 assert.match(root.innerHTML, /upi-qr/);
 run("sendReminder('Ramesh')");

@@ -17,7 +17,7 @@ function app(plugin, fetchImpl, online = true) {
   });
   Object.assign(context, win);
   context.window = context;
-  for (const file of ["numbers", "deva", "parser", "khata", "cloud", "stats", "i18n", "upi", "diag", "qrcode", "voice", "app"]) {
+  for (const file of ["numbers", "deva", "parser", "khata", "cloud", "stats", "stock", "i18n", "upi", "diag", "qrcode", "voice", "app"]) {
     const path = file === "qrcode" ? "/../src/vendor/qrcode.js" : "/../src/" + file + ".js";
     vm.runInContext(fs.readFileSync(__dirname + path, "utf8"), context, { filename: file });
   }

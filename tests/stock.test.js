@@ -30,4 +30,12 @@ assert.equal(Stock.parseCommand("sabse zyada kya bika", items).intent, "bestSell
 assert.equal(Stock.parseCommand("kya khatam ho raha hai", items).intent, "lowStock");
 assert.equal(Stock.parseCommand("4 laptop kharide", items).missing.includes("rate"), true, "missing rate is never invented");
 assert.equal(Stock.parseCommand("laptop becha 45000", items).missing.includes("qty"), true, "missing quantity is never invented");
+assert.equal(Stock.parseCommand("laptop kharide", items).missing.includes("rate"), true, "missing purchase details stay missing");
+assert.equal(Stock.starterItems("Plumber").some(x => x.name === "PVC pipe"), true, "trade starter items are available");
+const historical = [
+  { item: "laptop", type: "buy", qty: 10, rate: 100, ts: 100 },
+  { item: "laptop", type: "sell", qty: 2, rate: 300, ts: 200 },
+  { item: "laptop", type: "buy", qty: 10, rate: 200, ts: 300 },
+];
+assert.equal(Stock.profit("all", historical, items, 500), 400, "sale profit uses the weighted buy cost at sale time");
 console.log("stock tests passed");
