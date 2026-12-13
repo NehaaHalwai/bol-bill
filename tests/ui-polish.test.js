@@ -49,8 +49,20 @@ for (const screen of ["home", "khata", "kamai", "cust", "bill", "confirm"]) {
   else run(`go('${screen}')`);
   assert.match(root.innerHTML, /mic-nav/, `${screen} always keeps the central mic button`);
   assert.equal((root.innerHTML.match(/class="mic-nav/g) || []).length, 1);
+  assert.match(root.innerHTML, /class="nav-item account-tab"/);
+  assert.doesNotMatch(root.innerHTML, /class=mic-example/);
+  assert.doesNotMatch(root.innerHTML, /Tap karke bolo/);
 }
+run("go('home')");
 assert.match(root.innerHTML, /Bolo: Ramesh ka fan repair, labour 2000, material 1500/);
+assert.match(root.innerHTML, /period-selector/);
+assert.match(root.innerHTML, /Mera Hisaab/);
+assert.match(root.innerHTML, /period-chart/);
+assert.match(root.innerHTML, /onclick="speakPeriod\(\)"/);
+assert.match(root.innerHTML, /app-example/);
+assert.match(fs.readFileSync(__dirname + "/../index.html", "utf8"), /max-width:480px/);
+assert.match(fs.readFileSync(__dirname + "/../index.html", "utf8"), /grid-template-columns:repeat\(5/);
+assert.match(fs.readFileSync(__dirname + "/../index.html", "utf8"), /calc\(.*24px.*safe-area-inset-bottom/s);
 
 run("handle('aaj kitna kamaya')");
 assert.match(c.window.spoken, /Aaj .*rupaye/);
@@ -89,12 +101,23 @@ assert.equal(store.bb_mic_coach, "1");
 assert.doesNotMatch(root.innerHTML, /mic-coach/);
 run("go('home')");
 assert.doesNotMatch(root.innerHTML, /mic-coach/);
+run("setLang('mr')");
+assert.match(root.innerHTML, /माझा हिशोब/);
+assert.match(root.innerHTML, /आज/);
+run("handle('आज किती कमावले')");
+assert.match(c.window.spoken, /आज/);
+run("handle('आज कितना कमाया')");
+assert.match(c.window.spoken, /आज/);
+run("handle('kitne baaki hain')");
+assert.match(c.window.spoken, /बाकी/);
 
 for (const name of ["electrician", "plumber", "tailor", "carpenter", "mechanic"]) {
   assert.match(run(`tradeIcon('${name}')`), /<svg/);
 }
 for (const icon of ["whatsapp", "check", "rupee"]) assert.match(run(`ic.${icon}`), /<svg/);
 assert.match(run("emptyIllustration('ledger')"), /<svg/);
+assert.match(run("tradeHero()"), /electrician/);
+assert.match(run("tradeHero()"), /mechanic/);
 assert.match(fs.readFileSync(__dirname + "/../sw.js", "utf8"), /src\/stats\.js/);
 assert.match(fs.readFileSync(__dirname + "/../sw.js", "utf8"), /src\/upi\.js/);
 assert.match(fs.readFileSync(__dirname + "/../sw.js", "utf8"), /src\/vendor\/qrcode\.js/);

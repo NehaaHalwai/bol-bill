@@ -80,6 +80,7 @@ try {
   assert.strictEqual(emptyBrowser.BB_SUPABASE_URL, "");
   assert.strictEqual(emptyBrowser.BB_SUPABASE_ANON_KEY, "");
   assert.strictEqual(emptyBrowser.BB_APK_URL, "");
+  assert.match(result.stderr + result.stdout, /WARNING: CLOUD LOGIN IS OFF.*SUPABASE_URL.*SUPABASE_ANON_KEY/s);
   assert.match(fs.readFileSync(path.join(root, "www/download.html"), "utf8"), /BB_APK_URL/);
   console.log("PASS build leaves Supabase config empty when environment is absent");
 } finally {

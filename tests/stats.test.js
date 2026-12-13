@@ -23,4 +23,10 @@ assert.deepEqual(JSON.parse(JSON.stringify(Stats.owers(bills))), [
 ].sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name)));
 assert.equal(Stats.billedToday(bills, now), 1300, "today billed excludes cancelled bills");
 assert.equal(Stats.earnedToday([], now), 0);
+assert.equal(Stats.earned(bills, "today", now), 500);
+assert.equal(Stats.earned(bills, "week", now), 950);
+assert.equal(Stats.earned(bills, "month", now), 950);
+assert.equal(Stats.pending(bills, "today", now), 700, "today's pending is from bills created today");
+assert.equal(Stats.pending(bills, "week", now), 1500, "weekly pending is from bills created since Monday");
+assert.deepEqual(JSON.parse(JSON.stringify(Stats.dailyReceived(bills, now))), [0, 0, 0, 0, 0, 0, 500]);
 console.log("PASS local-day stats, fallback payments, sorting and cancellation exclusions");
