@@ -16,7 +16,7 @@ const K = {
     if (typeof Cloud !== "undefined") Cloud.push(d);
   },
   seed() {
-    return { lang: null, shop: "Meri Dukaan", bills: [] };
+    return { lang: null, shop: "Meri Dukaan", bills: [], items: [], moves: [] };
   },
 };
 // Android: keep two copies of the data in app files, restore if WebView storage is lost.
@@ -64,6 +64,17 @@ K.clean = (d) => ({
   shop: clean(d.shop) || "Meri Dukaan",
   owner: clean(d.owner), trade: clean(d.trade), upi: clean(d.upi),
   phone: String(d.phone || "").replace(/\D/g, "").slice(0, 13),
+  qrImage: typeof d.qrImage === "string" && d.qrImage.length <= 524288 && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(d.qrImage) ? d.qrImage : "",
+  items: (Array.isArray(d.items) ? d.items : []).filter((i) => i && typeof i === "object").map((i) => ({
+    id: clean(i.id).slice(0, 80), name: clean(i.name).slice(0, 120), unit: clean(i.unit).slice(0, 24) || "piece",
+    low: Number.isFinite(+i.low) && +i.low >= 0 ? Math.min(+i.low, 100000000) : 0,
+  })).filter((i) => i.id && i.name),
+  moves: (Array.isArray(d.moves) ? d.moves : []).filter((m) => m && typeof m === "object").map((m) => ({
+    id: clean(m.id).slice(0, 80), item: clean(m.item).slice(0, 80), type: ["buy", "sell", "adjust"].includes(m.type) ? m.type : "",
+    qty: Number.isFinite(+m.qty) ? Math.max(-100000000, Math.min(+m.qty, 100000000)) : 0,
+    rate: Number.isFinite(+m.rate) ? Math.max(0, Math.min(+m.rate, 100000000000)) : 0,
+    ts: Number.isFinite(+m.ts) && +m.ts > 0 ? +m.ts : Date.now(), customer: clean(m.customer).slice(0, 120), bill: clean(m.bill).slice(0, 80),
+  })).filter((m) => m.id && m.item && m.type),
   bills: (Array.isArray(d.bills) ? d.bills : []).map((b) => ({
     no: +b.no || 0,
     name: clean(b.name) || "Grahak",
