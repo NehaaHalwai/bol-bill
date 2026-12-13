@@ -12,6 +12,7 @@
   const startOf = (period, now) => {
     const d = new Date(now); d.setHours(0, 0, 0, 0);
     if (period === "today" || !period) return d.getTime();
+    if (period === "7d") { d.setDate(d.getDate() - 6); return d.getTime(); }
     if (period === "week") { d.setDate(d.getDate() - ((d.getDay() + 6) % 7)); return d.getTime(); }
     if (period === "month") { d.setDate(1); return d.getTime(); }
     return -Infinity;
@@ -33,13 +34,42 @@
       return cost == null ? sum : sum + Math.abs(finite(m.qty)) * (finite(m.rate) - cost);
     }, 0);
   }
-  function salesByDay(moves = [], days = 7, now = Date.now()) {
+  function salesByDay(moves = [], days = 7, now = Date.now(), itemId) {
+    const count = Math.max(1, Math.floor(finite(days)) || 7), today = new Date(now); today.setHours(0,0,0,0);
+    const out = Array(count).fill(0);
+    for (const m of moves || []) if (m.type === "sell" && (!itemId || m.item === itemId)) {
+      const d = new Date(finite(m.ts)); d.setHours(0,0,0,0);
+      const ix = Math.floor((d - today) / 86400000) + count - 1;
+      if (ix >= 0 && ix < count) out[ix] += Math.abs(finite(m.qty)) * Math.max(0, finite(m.rate));
+    }
+    return out;
+  }
+  function qtySoldByDay(moves = [], days = 7, now = Date.now(), itemId) {
+    const count = Math.max(1, Math.floor(finite(days)) || 7), today = new Date(now); today.setHours(0,0,0,0);
+    const out = Array(count).fill(0);
+    for (const m of moves || []) if (m.type === "sell" && (!itemId || m.item === itemId)) {
+      const d = new Date(finite(m.ts)); d.setHours(0,0,0,0);
+      const ix = Math.floor((d - today) / 86400000) + count - 1;
+      if (ix >= 0 && ix < count) out[ix] += Math.abs(finite(m.qty));
+    }
+    return out;
+  }
+  function profitByDay(moves = [], days = 7, now = Date.now()) {
     const count = Math.max(1, Math.floor(finite(days)) || 7), today = new Date(now); today.setHours(0,0,0,0);
     const out = Array(count).fill(0);
     for (const m of moves || []) if (m.type === "sell") {
       const d = new Date(finite(m.ts)); d.setHours(0,0,0,0);
       const ix = Math.floor((d - today) / 86400000) + count - 1;
-      if (ix >= 0 && ix < count) out[ix] += Math.abs(finite(m.qty)) * Math.max(0, finite(m.rate));
+      const cost = averageCost(m.item, moves, finite(m.ts));
+      if (ix >= 0 && ix < count && cost != null) out[ix] += Math.abs(finite(m.qty)) * (finite(m.rate) - cost);
+    }
+    return out;
+  }
+  function salesByWeekday(moves = [], now = Date.now(), days = 30) {
+    const start = new Date(now); start.setHours(0,0,0,0); start.setDate(start.getDate() - Math.max(1, Math.floor(finite(days))) + 1);
+    const out = Array(7).fill(0);
+    for (const m of moves || []) if (m.type === "sell" && finite(m.ts) >= start.getTime() && finite(m.ts) <= now) {
+      out[new Date(finite(m.ts)).getDay()] += Math.abs(finite(m.qty)) * Math.max(0, finite(m.rate));
     }
     return out;
   }
@@ -80,7 +110,7 @@
     const matches = (items || []).filter((i) => i.name.toLowerCase() === q || i.name.toLowerCase() === singular || q.includes(i.name.toLowerCase()) || i.name.toLowerCase().includes(q));
     return matches.length === 1 ? matches[0] : null;
   }
-  const api = { stockLeft, averageCost, bestSellers, lowStock, profit, salesByDay, valueInStock, canSell, starterItems, parseCommand };
+  const api = { stockLeft, averageCost, bestSellers, lowStock, profit, salesByDay, qtySoldByDay, profitByDay, salesByWeekday, valueInStock, canSell, starterItems, parseCommand };
   root.Stock = api;
   if (typeof module !== "undefined" && module.exports) module.exports = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

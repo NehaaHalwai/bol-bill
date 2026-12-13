@@ -6,6 +6,7 @@ import { fileURLToPath } from "node:url";
 import { transcribe, provider } from "./stt.js";
 import { createSttRoute } from "./stt-route.js";
 import { createSttLimiter } from "./stt-limit.js";
+import { createAdviceRoute, createAdviceLimit } from "./advice.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const builtRoot = path.join(root, "www");
@@ -25,6 +26,7 @@ app.use("/api", (req, res, next) => {
   if (req.method == "OPTIONS") return res.sendStatus(204);
   next();
 });
+app.use(express.json({ limit: "8kb" }));
 const upload = multer({ limits: { fileSize: 2 * 1024 * 1024 } });
 
 // Protect the public demo's speech credits: per-IP and daily caps.
@@ -37,6 +39,7 @@ app.post("/api/stt", limit, (req, res, next) => upload.single("audio")(req, res,
   if (error) return res.status(error.code === "LIMIT_FILE_SIZE" ? 413 : 400).json({ ok: false, code: "INVALID_AUDIO" });
   next();
 }), createSttRoute(transcribe));
+app.post("/api/advice", createAdviceLimit(), createAdviceRoute());
 
 app.get("/sw.js", (_req, res) => {
   res.set("Cache-Control", "no-cache");

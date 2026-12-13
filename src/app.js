@@ -257,6 +257,7 @@ function draw() {
     diag: vDiag,
     inventory: vInventory,
     "stock-confirm": vStockConfirm,
+    advice: vAdvice,
   }[S.scr];
   const offline = typeof navigator !== "undefined" && navigator.onLine === false ? `<section class="card warn" role=status>Offline. Cloud backup internet aate hi dobara hoga.</section>` : "";
   const engine = S.engineStatus ? `<section class="card stt-engine" role=status>${esc(S.engineStatus)}</section>` : "";
@@ -373,7 +374,33 @@ function vInventory() {
   const items = D.items || [], moves = D.moves || [];
   const list = items.length ? items.map((item) => { const left = Stock.stockLeft(item, moves), low = left <= item.low; return `<div class="li"><div class=gr><b>${esc(item.name)} ${low ? `<em class="pill r">${tr("inventory.lowBadge")}</em>` : ""}</b><small>${left} ${esc(item.unit)} · ${tr("inventory.value")}: ${rs(Math.max(0,left) * (Stock.averageCost(item,moves) || 0))}</small></div></div>`; }).join("") : `<div class=empty>${emptyIllustration("ledger")}<p>${tr("inventory.empty")}</p></div>`;
   const options = items.map((i) => `<option value="${esc(i.id)}">${esc(i.name)}</option>`).join("");
-  return head(tr("inventory.title"), `${tr("inventory.value")}: ${rs(Stock.valueInStock(items,moves))} · ${tr("inventory.profit")}: ${rs(Stock.profit("month",moves,items))}`) + `<div class=narrow><section class=card>${list}</section><section class=card><h2>${tr("inventory.addItem")}</h2><label class=field>${tr("inventory.item")}<input id=stock_name class=inp></label><label class=field>${tr("inventory.unit")}<input id=stock_unit class=inp value="piece"></label><label class=field>${tr("inventory.low")}<input id=stock_low class=inp type=number min=0 value=1></label><button class="btn grn" onclick="addInventoryItem()">${tr("inventory.addItem")}</button></section><section class=card><h2>${tr("inventory.buy")}</h2><label class=field>${tr("inventory.item")}<select id=stock_move_item class=inp>${options}</select></label><label class=field>${tr("inventory.qty")}<input id=stock_move_qty class=inp type=number min=0 step=any></label><label class=field>${tr("inventory.rate")}<input id=stock_move_rate class=inp type=number min=0 step=any></label><label class=field>${tr("inventory.customer")}<input id=stock_customer class=inp></label><label class=field>${tr("inventory.bill")}<input id=stock_bill class=inp></label><button class="btn out" onclick="beginStockMove('buy')">${tr("inventory.buy")}</button><button class="btn grn" onclick="beginStockMove('sell')">${tr("inventory.sell")}</button></section></div>`;
+  return head(tr("inventory.title"), `${tr("inventory.value")}: ${rs(Stock.valueInStock(items,moves))} · ${tr("inventory.profit")}: ${rs(Stock.profit("month",moves,items))}`) + `<div class=narrow>${inventoryCharts(items,moves)}<section class=card>${list}</section><section class=card><h2>${tr("inventory.addItem")}</h2><label class=field>${tr("inventory.item")}<input id=stock_name class=inp></label><label class=field>${tr("inventory.unit")}<input id=stock_unit class=inp value="piece"></label><label class=field>${tr("inventory.low")}<input id=stock_low class=inp type=number min=0 value=1></label><button class="btn grn" onclick="addInventoryItem()">${tr("inventory.addItem")}</button></section><section class=card><h2>${tr("inventory.buy")}</h2><label class=field>${tr("inventory.item")}<select id=stock_move_item class=inp>${options}</select></label><label class=field>${tr("inventory.qty")}<input id=stock_move_qty class=inp type=number min=0 step=any></label><label class=field>${tr("inventory.rate")}<input id=stock_move_rate class=inp type=number min=0 step=any></label><label class=field>${tr("inventory.customer")}<input id=stock_customer class=inp></label><label class=field>${tr("inventory.bill")}<input id=stock_bill class=inp></label><button class="btn out" onclick="beginStockMove('buy')">${tr("inventory.buy")}</button><button class="btn grn" onclick="beginStockMove('sell')">${tr("inventory.sell")}</button></section></div>`;
+}
+const chartText = (x) => esc(String(x == null ? "" : x));
+function inventoryCharts(items, moves) {
+  const best = Stock.bestSellers("month", moves, items).slice(0, 5);
+  const barSvg = (className, title, labels, values, colors = []) => {
+    const max = Math.max(1, ...values);
+    return `<svg class="stock-chart ${className}" viewBox="0 0 320 142" role="img" aria-label="${esc(title)}"><title>${esc(title)}</title><path d="M12 110h296" stroke="#cbbd98"/>${values.map((v, i) => { const x = 20 + i * (280 / Math.max(1, values.length)); const h = v ? Math.max(2, v / max * 76) : 2; return `<g><rect x="${x}" y="${108 - h}" width="${Math.min(28, 180 / Math.max(1, values.length))}" height="${h}" rx="3" fill="${colors[i] || "#e3a008"}"/><text x="${x + 12}" y="${Math.max(14, 104 - h)}" text-anchor="middle">${chartText(v)}</text><text x="${x + 12}" y="130" text-anchor="middle">${chartText(labels[i]).slice(0, 12)}</text></g>`; }).join("")}</svg>`;
+  };
+  const stocks = items.map((item) => ({ item, qty: Stock.stockLeft(item, moves) }));
+  const sales = Stock.salesByDay(moves, 7), profit = Stock.profitByDay(moves, 7);
+  const line = (values, maxAbs) => values.map((value, i) => `${20 + i * 46},${100 - ((value + maxAbs) / (2 * maxAbs)) * 72}`).join(" ");
+  const maxAbs = Math.max(1, ...sales.map(Math.abs), ...profit.map(Math.abs));
+  const dates = sales.map((_, i) => I18N.formatDate(Date.now() - (6 - i) * 86400000, D.lang, { day: "numeric" }));
+  const trend = `<svg class="stock-chart sales-profit-chart" viewBox="0 0 320 132" role="img" aria-label="${esc(tr("inventory.chart.trend"))}"><title>${esc(tr("inventory.chart.trend"))}</title><path d="M12 64h296" stroke="#cbbd98"/><polyline points="${line(sales, maxAbs)}" fill="none" stroke="#7a1f2b" stroke-width="3"/><polyline points="${line(profit, maxAbs)}" fill="none" stroke="#2f6b4a" stroke-width="3"/>${dates.map((d, i) => `<text x="${20 + i * 46}" y="124" text-anchor="middle">${chartText(d)}</text>`).join("")}<text x="14" y="12" fill="#7a1f2b">${esc(tr("inventory.chart.sales"))}</text><text x="168" y="12" fill="#2f6b4a">${esc(tr("inventory.profit"))}</text></svg>`;
+  return `<section class="card inventory-charts"><h2>${tr("inventory.chart.best")}</h2>${barSvg("best-sellers-chart", tr("inventory.chart.best"), best.map((x) => x.name), best.map((x) => x.qty))}<h2>${tr("inventory.chart.stock")}</h2>${barSvg("stock-left-chart", tr("inventory.chart.stock"), stocks.map((x) => x.item.name), stocks.map((x) => x.qty), stocks.map((x) => x.qty <= x.item.low ? "#b42318" : "#e3a008"))}<h2>${tr("inventory.chart.trend")}</h2>${trend}</section>`;
+}
+function openAdvice() {
+  const advice = Advice.compute({ items: D.items || [], moves: D.moves || [], bills: D.bills || [], now: Date.now(), lang: D.lang }, { Stock, Stats, I18N });
+  go("advice", { advice, adviceTips: advice.tips, adviceLoading: true });
+  Advice.rewrite(Advice.payload(advice, D.lang), advice.tips).then((tips) => { if (S.scr === "advice") { S.adviceTips = tips; S.adviceLoading = false; draw(); } });
+}
+function sayAdvice() { const tips = S.adviceTips || (S.advice && S.advice.tips) || []; if (tips.length) say(tips.join(". "), D.lang); }
+function vAdvice() {
+  const advice = S.advice || Advice.compute({ items: D.items || [], moves: D.moves || [], bills: D.bills || [], now: Date.now(), lang: D.lang }, { Stock, Stats, I18N });
+  const tips = S.adviceTips || advice.tips;
+  return head(tr("advice.title"), tr("advice.note")) + `<div class=narrow><section class=card><ul class=advice-list>${tips.map((tip) => `<li>${esc(tip)}</li>`).join("")}</ul><small>${S.adviceLoading ? tr("advice.loading") : ""}</small><button class="btn out" onclick="sayAdvice()">${tr("advice.pucho")}</button></section></div>`;
 }
 function vHome() {
   const debtors = Stats.owers(D.bills).slice(0, 5), n = debtors.length;
@@ -409,6 +436,7 @@ function vHome() {
   <section class="card money-card"><div class=section-heading><h2>Mera Hisaab</h2><small>${I18N.formatDate(Date.now(), D.lang, { weekday:"short",day:"numeric",month:"short" })}</small></div><div class=period-selector role=group aria-label="Choose period">${periodTabs}</div><div class=two period-metrics>${metric("Kamaya",earned,"g")}${metric("Baaki",pending,"r")}</div><div class=chart-heading>${tr("home.chart")}</div>${chart}<button class="btn out pucho" onclick="speakPeriod()">${ic.mic} Pucho</button></section>
   <section class="card app-example"><small>Aise bolke dekho</small><p>Bolo: Ramesh ka fan repair, labour 2000, material 1500</p></section>
   <section class="card inventory-home"><div class=section-heading><h2>${tr("inventory.title")}</h2><button class="text-link" onclick="go('inventory')">${tr("inventory.open")}</button></div><small>${(D.items || []).length} · ${Stock.lowStock(D.items || [],D.moves || []).length} ${tr("inventory.lowBadge")}</small></section>
+  <section class="card advice-home"><div class=section-heading><h2>${tr("advice.title")}</h2><button class="text-link" onclick="openAdvice()">${tr("advice.open")}</button></div><small>${tr("advice.note")}</small></section>
   <section class=card><div class=section-heading><h2>Kiske baaki hai</h2><button class="text-link compact" onclick="go('khata')">Sab dekho →</button></div>${topDebtors}</section>
   <input class=srch aria-label="Grahak dhundo" placeholder="Grahak dhundo" value="${esc(S.q || "")}" oninput="S.q=this.value;document.getElementById('cl').innerHTML=custRows()"><div class=ftabs>${ft}</div>
   <section class=card id=cl style="padding:4px 14px">${emptyBills || custRows()}</section></div>`;
