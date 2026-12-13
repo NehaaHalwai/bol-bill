@@ -20,7 +20,7 @@ store.bolbill2 = JSON.stringify({ lang: "hg", shop: "Kale & Sons", owner: "Neha"
   { no: 1, name: "Ramesh", phone: "919876543210", job: "Fan repair", items: [{ n: "Fan", a: 2000 }], total: 2000, paid: 500, pays: [{ a: 500, ts: Date.now() }], ts: Date.now(), date: "today" },
   { no: 2, name: "Asha", job: "Wiring", total: 1000, paid: 0, pays: [], ts: Date.now(), date: "today" },
 ] });
-for (const f of ["numbers", "deva", "parser", "config", "cloud-config", "cloud", "khata", "voice", "diag", "stats", "upi"]) load(f);
+for (const f of ["numbers", "deva", "parser", "config", "cloud-config", "cloud", "khata", "voice", "diag", "stats", "i18n", "upi"]) load(f);
 load("qrcode", fs.readFileSync(__dirname + "/../src/vendor/qrcode.js", "utf8"));
 load("app");
 vm.runInContext("say = (m) => { window.spoken = m }", c);
@@ -28,30 +28,29 @@ const run = (code) => vm.runInContext(code, c);
 
 run("go('home')");
 assert.equal(run("S.micCoach"), true, "first run shows a mic coach mark");
-assert.match(root.innerHTML, /Aaj ka hisaab/);
-assert.match(root.innerHTML, /Aaj mila/);
-assert.match(root.innerHTML, /Aaj bill/);
-assert.match(root.innerHTML, /Is hafte/);
-assert.match(root.innerHTML, /Is mahine/);
-assert.match(root.innerHTML, /Total baaki/);
+assert.match(root.innerHTML, /Mera Hisaab/);
+assert.match(root.innerHTML, /Kamaya/);
+assert.match(root.innerHTML, /Baaki/);
 assert.match(root.innerHTML, /Kiske baaki hai/);
-assert.match(root.innerHTML, /upi_id/);
-assert.match(root.innerHTML, /upi_image/);
 assert.match(root.innerHTML, /Ramesh/);
 assert.match(root.innerHTML, /Paisa mila/);
 assert.match(root.innerHTML, /WhatsApp reminder/);
 assert.match(root.innerHTML, /mic-coach/);
 
-for (const screen of ["home", "khata", "kamai", "cust", "bill", "confirm"]) {
+for (const screen of ["home", "khata", "kamai", "account", "cust", "bill", "confirm"]) {
   if (screen === "cust") run("go('cust',{name:'Ramesh'})");
   else if (screen === "bill") run("go('bill',{b:D.bills[0]})");
   else if (screen === "confirm") run("go('confirm',{p:{name:'Ramesh',items:[],gst:0,total:0,paid:0}})");
   else run(`go('${screen}')`);
   assert.match(root.innerHTML, /mic-nav/, `${screen} always keeps the central mic button`);
   assert.equal((root.innerHTML.match(/class="mic-nav/g) || []).length, 1);
-  assert.match(root.innerHTML, /class="nav-item account-tab"/);
+  assert.match(root.innerHTML, /class="nav-item account-tab/);
   assert.doesNotMatch(root.innerHTML, /class=mic-example/);
   assert.doesNotMatch(root.innerHTML, /Tap karke bolo/);
+  if (screen === "account") {
+    assert.match(root.innerHTML, /upi_id/);
+    assert.match(root.innerHTML, /upi_image/);
+  }
 }
 run("go('home')");
 assert.match(root.innerHTML, /Bolo: Ramesh ka fan repair, labour 2000, material 1500/);
@@ -65,11 +64,13 @@ assert.match(fs.readFileSync(__dirname + "/../index.html", "utf8"), /grid-templa
 assert.match(fs.readFileSync(__dirname + "/../index.html", "utf8"), /calc\(.*24px.*safe-area-inset-bottom/s);
 
 run("handle('aaj kitna kamaya')");
-assert.match(c.window.spoken, /Aaj .*rupaye/);
+assert.match(c.window.spoken, /Aaj .*mile/);
 run("handle('is mahine kitna kamaya aur kitna baaki')");
 assert.match(c.window.spoken, /Is mahine .*baaki/);
 run("handle('kiske kitne baaki')");
 assert.match(c.window.spoken, /Ramesh.*Asha|Asha.*Ramesh/);
+run("setPeriod('week'); speakPeriod()");
+assert.match(c.window.spoken, /Is hafte/);
 
 run("go('bill',{b:D.bills[0]})");
 assert.match(root.innerHTML, /upi-qr/);
@@ -116,6 +117,7 @@ for (const name of ["electrician", "plumber", "tailor", "carpenter", "mechanic"]
 }
 for (const icon of ["whatsapp", "check", "rupee"]) assert.match(run(`ic.${icon}`), /<svg/);
 assert.match(run("emptyIllustration('ledger')"), /<svg/);
+assert.match(run("vAuth()"), /trade-hero/);
 assert.match(run("tradeHero()"), /electrician/);
 assert.match(run("tradeHero()"), /mechanic/);
 assert.match(fs.readFileSync(__dirname + "/../sw.js", "utf8"), /src\/stats\.js/);

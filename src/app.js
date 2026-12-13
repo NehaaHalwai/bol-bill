@@ -18,6 +18,7 @@ const SHOPS = [
   "Pawar Mechanics",
 ];
 const LN = { hi: "हिंदी", mr: "मराठी", hg: "Hinglish", en: "English" };
+const tr = (key, vars) => I18N.t(key, D.lang || "hg", vars || {});
 const AVC = ["#7A1F2B", "#2F6B4A", "#9A6B00", "#3B4A6B", "#6B3E75"];
 const ERR = {
   "no-speech": "Kuch sunai nahi diya. Mic ke paas bolo.",
@@ -37,6 +38,7 @@ const ic = {
   home: P("M3 11l9-8 9 8v10h-6v-6H9v6H3z"),
   book: P("M4 4h14a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2V4zm4 4v2h8V8H8z"),
   chart: P("M4 20V10h4v10H4zm6 0V4h4v16h-4zm6 0v-7h4v7h-4z"),
+  user: P("M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zm0 2c-4.4 0-8 2.2-8 5v1h16v-1c0-2.8-3.6-5-8-5z"),
   send: P("M2 21l21-9L2 3v7l15 2-15 2z"),
   dl: P("M11 3h2v9l3-3 1.4 1.4L12 16l-5.4-5.6L8 9l3 3V3zM5 19h14v2H5z"),
   rupee: P("M5 4h14v2H5zm0 4h14v2h-6a5 5 0 0 1-4 4l7 7h-3l-8-8v-2h3a3 3 0 0 0 3-1H5z"),
@@ -72,8 +74,14 @@ function tradeIcon(name) {
   return `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="${path}"/></svg>`;
 }
 function emptyIllustration(kind) {
-  const title = kind === "ledger" ? "Khali khata" : "Abhi koi hisaab nahi";
-  return `<svg class="empty-art" viewBox="0 0 160 100" role="img" aria-label="${title}"><path d="M30 14h100v72H30z" fill="#fbf7ea" stroke="#1d2433" stroke-width="4"/><path d="M46 34h68M46 50h45M46 66h32" fill="none" stroke="#7a1f2b" stroke-width="5" stroke-linecap="round"/><circle cx="118" cy="68" r="18" fill="#e3a008" stroke="#1d2433" stroke-width="3"/><path d="m110 68 6 6 11-13" fill="none" stroke="#1d2433" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  const title = kind === "ledger" ? "Khali khata" : kind === "dues" ? "Abhi koi baaki nahi" : kind === "bills" ? "Abhi koi bill nahi hai" : "Abhi koi hisaab nahi";
+  const icon = kind === "dues" ? `<circle cx="80" cy="50" r="28" fill="#e3a008" stroke="#1d2433" stroke-width="4"/><path d="m66 51 9 9 20-22" fill="none" stroke="#1d2433" stroke-width="5"/>` : kind === "bills" ? `<path d="M52 20h42l18 18v48H52z" fill="#fbf7ea" stroke="#1d2433" stroke-width="4"/><path d="M94 20v18h18M63 52h37M63 64h29" stroke="#7a1f2b" stroke-width="4" fill="none"/>` : `<path d="M30 14h100v72H30z" fill="#fbf7ea" stroke="#1d2433" stroke-width="4"/><path d="M46 34h68M46 50h45M46 66h32" fill="none" stroke="#7a1f2b" stroke-width="5" stroke-linecap="round"/><circle cx="118" cy="68" r="18" fill="#e3a008" stroke="#1d2433" stroke-width="3"/><path d="m110 68 6 6 11-13" fill="none" stroke="#1d2433" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/>`;
+  return `<svg class="empty-art" viewBox="0 0 160 100" role="img" aria-label="${title}">${icon}</svg>`;
+}
+function tradeHero() {
+  const trades = ["electrician", "plumber", "tailor", "carpenter", "mechanic"];
+  const props = ["M8 4 2 12h5l-1 7 8-11H9l1-4z", "M8 3C5 8 3 10 3 13a5 5 0 0 0 10 0c0-3-2-5-5-10z", "M3 3l10 14M13 3 3 17M4 7l2-2m5 10 2-2", "M2 4h8L8 2l2-2 5 5-2 2-2-2v5l-4 4-3-3 4-4H2z", "M14 14a5 5 0 0 1-6-6l-4-4 3-2 4 4a5 5 0 0 1 6 6l-2-2-3 3z"];
+  return `<svg class="trade-hero" viewBox="0 0 500 100" role="img" aria-label="Five local tradespeople">${trades.map((trade, i) => `<g class="hero-worker" data-trade="${trade}" transform="translate(${i * 100 + 16} 5)" fill="none" stroke="${AVC[i]}" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><circle cx="30" cy="20" r="10" fill="#fbf7ea"/><path d="M14 57c2-15 8-22 16-22s14 7 16 22M15 58h30"/><path d="${props[i]}" transform="translate(52 28)" stroke="#9a6b00"/><path d="M19 20q11-13 22 0" stroke="#e3a008"/></g>`).join("")}</svg>`;
 }
 function qrCodeBlock(amount, imageFallback) {
   const url = UPI.paymentUrl({ upi: D.upi, shop: D.shop, amount });
@@ -104,9 +112,14 @@ function go(scr, x) {
   draw();
 }
 function setLang(l) {
-  D.lang = l;
+  D.lang = I18N.languages.includes(l) ? l : "hg";
   save();
+  if (Cloud.uid()) Cloud.saveProfile({ lang: D.lang }).catch(() => {});
   go("home");
+}
+function cycleLanguage() {
+  const index = I18N.languages.indexOf(D.lang || "hg");
+  setLang(I18N.languages[(index + 1) % I18N.languages.length]);
 }
 function nav() {
   const a = (k) =>
@@ -115,13 +128,12 @@ function nav() {
     (k == "khata" && S.scr == "cust")
       ? "on"
       : "";
-  return `<nav class=nav aria-label="Main navigation"><div class=navrow><div class=navgroup>
-    <button class="${a("home")}" onclick="go('home')">${ic.home}<span>Home</span></button>
-    <button class="${a("khata")}" onclick="go('khata')">${ic.book}<span>Khata</span></button></div>
-    <div class=mic-dock><button class="mic-nav ${S.live ? "on" : ""}" onclick="mic()" aria-label="${S.live ? "Stop recording" : "Bolo, start voice entry"}" aria-pressed="${!!S.live}">${ic.mic}<b>Bolo</b></button>
-      <small class=mic-status role=status>${S.live ? (S.stopping ? "Ruk raha hoon" : "Sun raha hoon") : "Tap karke bolo"} · <span class=mic-timer>${micElapsed()}</span></small>
-      <small class=mic-example>Bolo: Ramesh ka fan repair, labour 2000, material 1500</small></div>
-    <div class=navgroup right><button class="${a("kamai")}" onclick="go('kamai')">${ic.chart}<span>Kamai</span></button></div>
+  return `<nav class=nav aria-label="Main navigation"><div class=navrow>
+    <button class="nav-item home-tab ${a("home")}" onclick="go('home')">${ic.home}<span>Home</span></button>
+    <button class="nav-item khata-tab ${a("khata")}" onclick="go('khata')">${ic.book}<span>Khata</span></button>
+    <div class=mic-dock>${S.live ? `<small class=mic-status role=status>${S.stopping ? "Ruk raha hoon" : "Sun raha hoon"} · <span class=mic-timer>${micElapsed()}</span></small>` : ""}<button class="mic-nav ${S.live ? "on" : ""}" onclick="mic()" aria-label="${S.live ? "Stop recording" : "Bolo, start voice entry"}" aria-pressed="${!!S.live}">${ic.mic}<b>Bolo</b></button></div>
+    <button class="nav-item kamai-tab ${a("kamai")}" onclick="go('kamai')">${ic.chart}<span>Kamai</span></button>
+    <button class="nav-item account-tab ${a("account")}" onclick="go('account')">${ic.user}<span>Account</span></button>
   </div>${S.micCoach ? `<div class=mic-coach role=note><span>Pehli baar? Bolo dabao, apne hisaab ki baat seedhi bolo.</span><button aria-label="Close tip" onclick="dismissMicCoach()">×</button></div>` : ""}${S.celebrating ? `<div class="pay-celebrate" role=status>${ic.check}<b>Paisa mil gaya!</b><i>✦</i><i>✦</i><i>✦</i></div>` : ""}</nav>`;
 }
 function dismissMicCoach() { localStorage.bb_mic_coach = "1"; S.micCoach = false; draw(); }
@@ -153,7 +165,7 @@ function vAuth() {
   const stepOne = field("a_name", "Aapka naam", "text", form.owner || "") + field("a_email", "Email", "email", form.email || "") + password;
   const trades = TRADES.map((trade) => `<option ${form.trade === trade ? "selected" : ""}>${trade}</option>`).join("");
   const stepTwo = field("a_shop", "Dukaan / kaam ka naam", "text", form.shop || "") + `<label class=field for=a_trade>Kaam ${tradeIcon(({Electrician:"electrician",Plumber:"plumber",Tailor:"tailor",Carpenter:"carpenter",Mechanic:"mechanic"})[form.trade] || "electrician")}<select id=a_trade class=inp>${trades}</select></label>` + field("a_phone", "Mobile number", "tel", form.phone || "") + field("a_upi", "UPI ID (optional)", "text", form.upi || "") + qr + `<label class=field for=a_lang>Bhasha<select id=a_lang class=inp>${["hg", "hi", "mr", "en"].map((l) => `<option value=${l} ${form.lang === l ? "selected" : ""}>${LN[l]}</option>`).join("")}</select></label>`;
-  return `<div class=welcome><div class="logo big"><i>बि</i>Bol-Bill</div><h1>${up ? step === 1 ? "Account banao · 1/2" : "Dukaan set karo · 2/2" : "Login karo"}</h1>
+  return `<div class=welcome><div class="logo big"><i>बि</i>Bol-Bill</div>${tradeHero()}<h1>${up ? step === 1 ? "Account banao · 1/2" : "Dukaan set karo · 2/2" : "Login karo"}</h1>
   <form class=auth-form onsubmit="event.preventDefault();${up && step === 1 ? "signupNext()" : "authGo()"}">${up ? step === 1 ? stepOne : stepTwo : field("a_email", "Email", "email", S.authEmail || "") + password}<p id=a_msg class=auth-message role=status>${esc(S.msg || "")}</p>
   ${up && step === 1 ? `<button class="btn grn" type=submit>Agla kadam</button>` : `<button class="btn grn" type=submit>${up ? "Account banao" : "Login"}</button>`}</form>
   ${up && step === 2 ? `<button class="text-link" onclick="signupBack()">← Account details badlo</button>` : ""}
@@ -238,13 +250,16 @@ function draw() {
     khata: vKhata,
     kamai: vKamai,
     cust: vCust,
+    account: vAccount,
     reminder: vReminder,
     "payment-confirm": vPaymentConfirm,
     quick: vQuick,
     diag: vDiag,
   }[S.scr];
-  const offline = typeof navigator !== "undefined" && navigator.onLine === false ? `<section class="card warn" role=status>Offline. Cloud backup will retry when you're online.</section>` : "";
-  root.innerHTML = S.scr == "lang" || S.scr == "auth" ? f() : nav() + offline + `<main>${f()}</main>`;
+  const offline = typeof navigator !== "undefined" && navigator.onLine === false ? `<section class="card warn" role=status>Offline. Cloud backup internet aate hi dobara hoga.</section>` : "";
+  const cloudOff = !(window.BB_SB && window.BB_SB.url && window.BB_SB.key) ? `<section class="cloud-off" role=status>${tr("cloud.disabled")}</section>` : "";
+  const markup = (S.scr == "lang" || S.scr == "auth" ? f() : nav() + offline + `<main>${f()}</main>`);
+  root.innerHTML = I18N.localizeHtml(cloudOff + markup, D.lang || "hg");
   if (S.micCoach && !localStorage.bb_mic_coach) localStorage.bb_mic_coach = "1";
   animateCounters();
   if (prev != S.scr) {
@@ -253,7 +268,7 @@ function draw() {
   }
 }
 function vLang() {
-  return `<div class=welcome><div class=logo big><i>बि</i>Bol-Bill</div><h1>Bolo. Bill ban gaya.</h1><p class=mut>Apni bhasha chuno</p>${["hi", "mr", "hg", "en"].map((l) => `<button class="lang" onclick="setLang('${l}')">${LN[l]}<span>›</span></button>`).join("")}</div>`;
+  return `<div class=welcome><div class=logo big><i>बि</i>Bol-Bill</div>${tradeHero()}<h1>Bolo. Bill ban gaya.</h1><p class=mut>Apni bhasha chuno</p>${["hi", "mr", "hg", "en"].map((l) => `<button class="lang" onclick="setLang('${l}')">${LN[l]}<span>›</span></button>`).join("")}</div>`;
 }
 const numFrom = (v) => {
   const x = normNums(deva(String(v).toLowerCase()).replace(/[,₹]/g, "")),
@@ -313,6 +328,16 @@ function custRows() {
 }
 function vHome() {
   const debtors = Stats.owers(D.bills).slice(0, 5), n = debtors.length;
+  const period = ["today", "week", "month"].includes(S.period) ? S.period : "today";
+  const labels = { today: "home.day", week: "home.week", month: "home.month" };
+  const earned = Stats.earned(D.bills, period), pending = Stats.pending(D.bills, period);
+  const bars = Stats.dailyReceived(D.bills);
+  const maxBar = Math.max(1, ...bars);
+  const chart = `<svg class=period-chart viewBox="0 0 280 92" role=img aria-label="${esc(tr("home.chart"))}"><title>${esc(tr("home.chart"))}</title><path d="M8 76.5h264" stroke="#cbbd98" stroke-width="1"/>${bars.map((value, i) => {
+    const h = value ? Math.max(3, Math.round(value / maxBar * 56)) : 2, x = 18 + i * 39;
+    return `<g><rect x="${x}" y="${76 - h}" width="20" height="${h}" rx="3" fill="${i === 6 ? "#7a1f2b" : "#e3a008"}"/><text x="${x + 10}" y="89" text-anchor="middle">${esc(I18N.formatDate(Date.now() - (6 - i) * 86400000, D.lang, { day: "numeric" }))}</text></g>`;
+  }).join("")}</svg>`;
+  const periodTabs = ["today", "week", "month"].map((key) => `<button class="period-tab ${period === key ? "on" : ""}" aria-pressed="${period === key}" onclick="setPeriod('${key}')">${tr(labels[key])}</button>`).join("");
   const ft = [
     ["all", "Sab"],
     ["due", "Baaki"],
@@ -325,18 +350,26 @@ function vHome() {
     .join("");
   const metric = (label, value, color = "") => `<div class=tile><small>${label}</small>${countValue(value, color)}</div>`;
   const topDebtors = debtors.length ? debtors.map((customer) => {
-    return `<div class="li debtor"><div class=gr><b>${esc(customer.name)}</b><small>${rs(customer.amount)} pending</small></div><div class=debtor-actions><button class="icon-action" aria-label="WhatsApp reminder for ${esc(customer.name)}" onclick="remind(${jsArg(customer.name)})">${ic.whatsapp}<span>Yaad</span></button><button class="btn grn sm" onclick="paid(${jsArg(customer.name)})">Paisa mila</button></div></div>`;
-  }).join("") : `<div class=empty>${emptyIllustration("ledger")}<p>Abhi koi baaki nahi</p><small>Har payment ka hisaab yahin dikhega.</small></div>`;
-  return `<div class=narrow style="max-width:680px"><header class=top><div><small>Namaste${D.owner ? ", " + esc(D.owner) : ""}</small><h1>${esc(D.shop)}</h1>${D.trade ? `<small class=trade-label>${tradeIcon(({Electrician:"electrician",Plumber:"plumber",Tailor:"tailor",Carpenter:"carpenter",Mechanic:"mechanic"})[D.trade] || "mechanic")}${esc(D.trade)}</small>` : ""}</div><button class=pillb onclick="D.lang=null;go('lang')">${LN[D.lang]}</button></header>
-  <section class="card day-card"><div class=section-heading><h2>Aaj ka hisaab</h2><small>${new Date().toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"})}</small></div><div class=two>${metric("Aaj mila",Stats.earnedToday(D.bills),"g")}${metric("Aaj bill",Stats.billedToday(D.bills),"tot")}</div></section>
-  <section class="tiles summary-tiles">${metric("Is hafte",Stats.earnedWeek(D.bills),"g")}${metric("Is mahine",Stats.earnedMonth(D.bills),"g")}${metric("Total baaki",Stats.pendingTotal(D.bills),"r")}</section>
+    return `<div class="li debtor"><div class=gr><b>${esc(customer.name)}</b><small>${rs(customer.amount)} ${tr("home.pending")}</small></div><div class=debtor-actions><button class="icon-action" aria-label="${esc(tr("home.whatsappReminder"))}: ${esc(customer.name)}" onclick="remind(${jsArg(customer.name)})">${ic.whatsapp}<span>Yaad</span></button><button class="btn grn sm" onclick="paid(${jsArg(customer.name)})">Paisa mila</button></div></div>`;
+  }).join("") : `<div class=empty>${emptyIllustration("dues")}<p>Abhi koi baaki nahi</p><small>Har payment ka hisaab yahin dikhega.</small></div>`;
+  const languageNext = I18N.languages[(I18N.languages.indexOf(D.lang || "hg") + 1) % I18N.languages.length];
+  const emptyBills = D.bills.some((b) => !b.cancelled) ? "" : `<div class="empty home-empty">${tradeHero()}${emptyIllustration("bills")}<p>Abhi koi bill nahi hai</p><small>Neeche Bolo dabao aur pehla bill banao.</small></div>`;
+  return `<div class=narrow><header class=top><div><small>Namaste${D.owner ? ", " + esc(D.owner) : ""}</small><h1>${esc(D.shop)}</h1>${D.trade ? `<small class=trade-label>${tradeIcon(({Electrician:"electrician",Plumber:"plumber",Tailor:"tailor",Carpenter:"carpenter",Mechanic:"mechanic"})[D.trade] || "mechanic")}${esc(D.trade)}</small>` : ""}</div><button class=pillb aria-label="Change language to ${LN[languageNext]}" onclick="cycleLanguage()">${LN[D.lang]} ↻</button></header>
+  <section class="card money-card"><div class=section-heading><h2>Mera Hisaab</h2><small>${I18N.formatDate(Date.now(), D.lang, { weekday:"short",day:"numeric",month:"short" })}</small></div><div class=period-selector role=group aria-label="Choose period">${periodTabs}</div><div class=two period-metrics>${metric("Kamaya",earned,"g")}${metric("Baaki",pending,"r")}</div><div class=chart-heading>${tr("home.chart")}</div>${chart}<button class="btn out pucho" onclick="speakPeriod()">${ic.mic} Pucho</button></section>
+  <section class="card app-example"><small>Aise bolke dekho</small><p>Bolo: Ramesh ka fan repair, labour 2000, material 1500</p></section>
   <section class=card><div class=section-heading><h2>Kiske baaki hai</h2><button class="text-link compact" onclick="go('khata')">Sab dekho →</button></div>${topDebtors}</section>
   <input class=srch aria-label="Grahak dhundo" placeholder="Grahak dhundo" value="${esc(S.q || "")}" oninput="S.q=this.value;document.getElementById('cl').innerHTML=custRows()"><div class=ftabs>${ft}</div>
-  <section class=card id=cl style="padding:4px 14px">${custRows()}</section>
-  <details class=card><summary>Mera account</summary><p class=mut>${Cloud.uid() ? esc(Cloud.email()) + (D.trade ? " · " + esc(D.trade) : "") : "Guest mode: data sirf is phone par hai"}</p>${Cloud.uid() ? `<p class=mut>Cloud backup: ${{ ok: "ho gaya ✓", offline: "internet aate hi hoga" }[Cloud.state] || "chalu hai"}</p>` : ""}<button class="btn out sm" onclick="logout()">${Cloud.uid() ? "Logout" : "Login / Sign up"}</button></details>
-  <details class=card><summary>Dukaan aur payment details</summary><label class=field for=shop_name>Dukaan ka naam<input id=shop_name class=inp value="${esc(D.shop)}" onchange="saveShopSettings()"></label><label class=field for=owner_name>Aapka naam<input id=owner_name class=inp value="${esc(D.owner || "")}" onchange="saveShopSettings()"></label><label class=field for=upi_id>UPI ID<input id=upi_id class=inp value="${esc(D.upi || "")}" placeholder="naam@bank" onchange="saveShopSettings()"></label><label class=field for=upi_image>Ya apna QR image upload karein<input id=upi_image class=inp type=file accept="image/png,image/jpeg,image/webp" onchange="saveUpiQr(this)"></label>${D.qrImage ? `<img class=qr-preview src="${D.qrImage}" alt="Saved UPI QR image">` : ""}${qrCodeBlock(pend(),true)}<p class=st id=settings_msg role=status></p></details>
-  <details class=card><summary>Backup (data surakshit rakho)</summary><button class="btn out sm" onclick="backup()">Backup download karo</button><button class="btn out sm" onclick="go('diag')">Device check</button><label class="btn out sm" style="cursor:pointer">Backup restore karo<input type=file accept=".json,application/json" hidden onchange="restore(this)"></label><small class=mut>Data sirf is browser me save hota hai. Regular backup lo.</small></details>
-  <details class=phrase-details><summary>Phrase type karke bill banao</summary>${flowCard()}</details></div>`;
+  <section class=card id=cl style="padding:4px 14px">${emptyBills || custRows()}</section></div>`;
+}
+function setPeriod(period) { S.period = period; draw(); }
+function speakPeriod() {
+  const period = ["today", "week", "month"].includes(S.period) ? S.period : "today";
+  say(tr(`home.period.${period}Answer`, { earned: Stats.earned(D.bills, period).toLocaleString("en-IN"), pending: Stats.pending(D.bills, period).toLocaleString("en-IN") }), D.lang);
+}
+function vAccount() {
+  return `${head("Account", "Mera account")}<div class=narrow><section class=card><p class=mut>${Cloud.uid() ? esc(Cloud.email()) + (D.trade ? " · " + esc(D.trade) : "") : "Guest mode: data sirf is phone par hai"}</p>${Cloud.uid() ? `<p class=mut>Cloud backup: ${{ ok: "ho gaya ✓", offline: "internet aate hi hoga" }[Cloud.state] || "chalu hai"}</p>` : ""}<button class="btn out sm" onclick="logout()">${Cloud.uid() ? "Logout" : "Login / Sign up"}</button></section>
+  <details class=card open><summary>Dukaan aur payment details</summary><label class=field for=shop_name>Dukaan ka naam<input id=shop_name class=inp value="${esc(D.shop)}" onchange="saveShopSettings()"></label><label class=field for=owner_name>Aapka naam<input id=owner_name class=inp value="${esc(D.owner || "")}" onchange="saveShopSettings()"></label><label class=field for=upi_id>UPI ID<input id=upi_id class=inp value="${esc(D.upi || "")}" placeholder="naam@bank" onchange="saveShopSettings()"></label><label class=field for=upi_image>Ya apna QR image upload karein<input id=upi_image class=inp type=file accept="image/png,image/jpeg,image/webp" onchange="saveUpiQr(this)"></label>${D.qrImage ? `<img class=qr-preview src="${D.qrImage}" alt="Saved UPI QR image">` : ""}${qrCodeBlock(pend(),true)}<p class=st id=settings_msg role=status></p></details>
+  <details class=card><summary>Backup (data surakshit rakho)</summary><button class="btn out sm" onclick="backup()">Backup download karo</button><button class="btn out sm" onclick="go('diag')">Device check</button><label class="btn out sm" style="cursor:pointer">Backup restore karo<input type=file accept=".json,application/json" hidden onchange="restore(this)"></label><small class=mut>Data sirf is browser me save hota hai. Regular backup lo.</small></details><details class=phrase-details><summary>Phrase type karke bill banao</summary>${flowCard()}</details></div>`;
 }
 function saveShopSettings() {
   const shop = document.getElementById("shop_name"), owner = document.getElementById("owner_name"), upi = document.getElementById("upi_id");
@@ -549,19 +582,21 @@ function handle(raw) {
     x = normNums(t.toLowerCase());
   const nm = findCust(x);
   fails = 0;
-  if (/kitna baaki|baaki kitna/.test(x) && nm)
-    return ans(`${nm} ka ${pend(nm)} rupaye baaki hai.`);
-  if (/aaj/.test(x) && /(kamaya|kamai|mila|mile)/.test(x))
-    return ans(`Aaj ${Stats.earnedToday(D.bills)} rupaye mile. Aaj ${Stats.billedToday(D.bills)} rupaye ke bill bane.`);
-  const amt = (x.match(/\d[\d,]*/) || [""])[0].replace(/,/g, "");
-  if (/mahine|month/.test(x) && /kamaya|kamai|mila|mile/.test(x))
-    return ans(`Is mahine ${Stats.earnedMonth(D.bills)} rupaye mile. Total ${Stats.pendingTotal(D.bills)} rupaye baaki hai.`);
-  if (/hafte|kamaya/.test(x))
-    return ans(`Is hafte ${Stats.earnedWeek(D.bills)} rupaye mile.`);
-  if (/(kiske|kisse|kis kis|kaun).*baaki|baaki.*(kiske|kisse|kaun)/.test(x)) {
-    const o = Stats.owers(D.bills).slice(0, 5);
-    return ans(o.length ? o.map((customer) => `${customer.name} ${customer.amount}`).join(", ") + " rupaye baaki hai." : "Kisi ka baaki nahi hai.");
+  const rawX = raw.toLowerCase();
+  const monthQuery = /(mahine|mahina|mahinyat|month|महिन्यात|महिना)/.test(rawX) && /(kamaya|kamai|mila|mile|kamavale|kamavle|कमाया|कमावले)/.test(rawX);
+  const weekQuery = /(hafte|hafta|week|आठवड्यात|आठवडा)/.test(rawX) && /(kamaya|kamai|mila|mile|कमाया|कमावले)/.test(rawX);
+  const todayQuery = /(aaj|आज)/.test(rawX) && /(kitna|kitne|kiti|kamaya|kamai|mila|mile|कमाया|कमावले|किती)/.test(rawX);
+  if (todayQuery) return ans(tr("home.period.todayAnswer", { earned: Stats.earned(D.bills, "today").toLocaleString("en-IN"), pending: Stats.pending(D.bills, "today").toLocaleString("en-IN") }));
+  if (monthQuery) return ans(tr("home.period.monthAnswer", { earned: Stats.earned(D.bills, "month").toLocaleString("en-IN"), pending: Stats.pending(D.bills, "month").toLocaleString("en-IN") }));
+  if (weekQuery) return ans(tr("home.period.weekAnswer", { earned: Stats.earned(D.bills, "week").toLocaleString("en-IN"), pending: Stats.pending(D.bills, "week").toLocaleString("en-IN") }));
+  const asksOwers = /(kiske|kisse|kis kis|kaun|kitne|kitna|kiti).*baaki|baaki.*(kiske|kisse|kaun|kitne|kitna|kiti)/.test(x);
+  if (asksOwers) {
+    const list = Stats.owers(D.bills).slice(0, 5).map((customer) => `${customer.name} ₹${customer.amount.toLocaleString("en-IN")}`).join(", ") || tr("home.noDues");
+    return ans(tr("home.owersAnswer", { list }));
   }
+  if (/kitn(?:a|e|i)|kiti/.test(x) && /baaki/.test(x) && nm)
+    return ans(tr("home.owersAnswer", { list: `${nm} ₹${pend(nm).toLocaleString("en-IN")}` }));
+  const amt = (x.match(/\d[\d,]*/) || [""])[0].replace(/,/g, "");
   if (/(bhej|bheji|send|share|whats|wats)/.test(x)) {
     const b = [...D.bills].reverse().find((y) => !y.cancelled && (!nm || y.name == nm));
     if (!b) return ans("Koi bill nahi mila.");
@@ -573,8 +608,8 @@ function handle(raw) {
     if (!amount) return ans(`${nm} ka kuch baaki nahi hai.`);
     return go("payment-confirm", { payment: { name: nm, amount, pending: pend(nm) - amount } });
   }
-  if (/kitna baaki|baaki kitna/.test(x) && !nm)
-    return ans(`Kul ${pend()} rupaye baaki hai.`);
+  if (/(kitna|kitne|kiti).*baaki|baaki.*(kitna|kitne|kiti)/.test(x) && !nm)
+    return ans(tr("home.owersAnswer", { list: `₹${Stats.pendingTotal(D.bills).toLocaleString("en-IN")}` }));
   if (/yaa?d dil/.test(x) && nm) return remind(nm);
   const p = parse(t);
   if (!p.total) return fail(raw);

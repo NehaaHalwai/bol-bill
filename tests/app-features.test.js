@@ -28,7 +28,7 @@ const context = vm.createContext({
 });
 
 function load() {
-  for (const file of ["numbers", "deva", "parser", "khata", "cloud", "stats", "upi", "diag", "qrcode", "app"]) {
+  for (const file of ["numbers", "deva", "parser", "khata", "cloud", "stats", "i18n", "upi", "diag", "qrcode", "app"]) {
     const path = file === "qrcode" ? "/../src/vendor/qrcode.js" : "/../src/" + file + ".js";
     vm.runInContext(fs.readFileSync(__dirname + path, "utf8"), context, { filename: file });
   }

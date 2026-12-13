@@ -1,5 +1,5 @@
 // Bol-Bill service worker: the app opens offline. Network first (always fresh when online), cache fallback.
-const V = "bolbill-v2";
+const V = "bolbill-v3";
 const ASSETS = [
   "./",
   "index.html",
@@ -9,6 +9,7 @@ const ASSETS = [
   "src/deva.js",
   "src/khata.js",
   "src/stats.js",
+  "src/i18n.js",
   "src/upi.js",
   "src/vendor/qrcode.js",
   "src/config.js",

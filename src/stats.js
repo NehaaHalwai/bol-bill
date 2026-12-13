@@ -10,6 +10,12 @@
     start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
     return start.getTime();
   };
+  const periodStart = (period, date) => {
+    const d = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    if (period === "week") return startOfWeek(d);
+    if (period === "month") return new Date(d.getFullYear(), d.getMonth(), 1).getTime();
+    return d.getTime();
+  };
   const earnedSince = (bills, start, now) =>
     active(bills).reduce((sum, bill) => {
       const pays = Array.isArray(bill.pays) && bill.pays.length
@@ -21,6 +27,25 @@
       }, 0);
     }, 0);
   const Stats = {
+    earned(bills, period = "today", now = Date.now()) {
+      return earnedSince(bills, periodStart(period, new Date(now)), now);
+    },
+    pending(bills, period = "today", now = Date.now()) {
+      const start = periodStart(period, new Date(now));
+      return active(bills).reduce((sum, bill) => {
+        const ts = dateTime(bill.ts);
+        return ts >= start && ts <= now ? sum + Math.max(0, (Number(bill.total) || 0) - (Number(bill.paid) || 0)) : sum;
+      }, 0);
+    },
+    dailyReceived(bills, now = Date.now()) {
+      const date = new Date(now), start = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+      start.setDate(start.getDate() - 6);
+      return Array.from({ length: 7 }, (_, i) => {
+        const day = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
+        const next = new Date(day.getFullYear(), day.getMonth(), day.getDate() + 1).getTime();
+        return earnedSince(bills, day.getTime(), Math.min(next - 1, now));
+      });
+    },
     earnedToday(bills, now = Date.now()) {
       return earnedSince(bills, dayStart(new Date(now)), now);
     },
