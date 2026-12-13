@@ -19,6 +19,9 @@ assert.equal(Stock.profit("all", moves, items, 5000), 600, "profit uses weighted
 assert.equal(Stock.valueInStock(items, moves), 2400, "stock value uses remaining quantity and average cost");
 assert.equal(Stock.bestSellers("all", moves, items, 5000)[0].qty, 4);
 assert.equal(Stock.salesByDay(moves, 7, 5000).length, 7);
+assert.equal(Stock.profitByDay(moves, 7, 5000).length, 7, "profit chart returns one point per day");
+assert.equal(Stock.salesByDay(moves, 7, 5000, "laptop").reduce((a,b)=>a+b,0), 1200, "item sales series can be charted separately");
+assert.equal(Stock.salesByWeekday(moves, 5000).length, 7, "advisor can compare sales by weekday");
 assert.equal(Stock.canSell(items[0], moves, 17).ok, false, "overselling is explicitly rejected pending confirmation");
 assert.equal(Stock.canSell(items[0], moves, 17).shortage, 1);
 assert.equal(Stock.stockLeft(items[0], moves), 16, "check never mutates stock");
