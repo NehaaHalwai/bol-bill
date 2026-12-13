@@ -1,8 +1,8 @@
-// Thin wrapper around Sarvam Saaras v4 speech-to-text (REST, audio up to 30 s).
+// Sarvam REST contract: multipart /speech-to-text, api-subscription-key header.
 export async function transcribe(
   buf,
   mime = "audio/webm",
-  { mode = "translit", lang, keyterms = [] } = {},
+  { keyterms = [] } = {},
 ) {
   const key = process.env.SARVAM_API_KEY;
   if (!key) throw Object.assign(new Error("key not set"), { code: 503 });
@@ -18,19 +18,19 @@ export async function transcribe(
   const form = new FormData();
   form.append("file", new Blob([buf], { type: mime }), "speech." + ext);
   form.append("model", "saaras:v4");
-  form.append("mode", mode);
-  if (lang) form.append("language_code", lang);
+  form.append("mode", "codemix");
   if (keyterms.length)
-    form.append("keyterms", JSON.stringify(keyterms.slice(0, 50)));
+    form.append("keyterms", JSON.stringify(keyterms.slice(0, 50).map((term) => String(term).slice(0, 64))));
   const r = await fetch(
     process.env.SARVAM_URL || "https://api.sarvam.ai/speech-to-text",
-    { method: "POST", headers: { "api-subscription-key": key }, body: form },
+    {
+      method: "POST",
+      headers: { "api-subscription-key": key },
+      body: form,
+      signal: AbortSignal.timeout(8000),
+    },
   );
   const j = await r.json().catch(() => ({}));
-  if (!r.ok)
-    throw Object.assign(
-      new Error(j?.error?.message || j?.message || "speech service error"),
-      { code: 502 },
-    );
-  return { transcript: j.transcript || "", language: j.language_code || null };
+  if (!r.ok) throw Object.assign(new Error("Sarvam speech request failed"), { code: r.status });
+  return { transcript: typeof j.transcript === "string" ? j.transcript : "", language: j.language_code || null };
 }

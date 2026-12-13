@@ -16,6 +16,10 @@ const withFetch = async (fn, test) => {
 };
 const recognize = () => transcribe(audio, "audio/webm", { lang: "mr-IN", keyterms: ["wiring", "fan"] });
 
+const originalTimeout = AbortSignal.timeout;
+let timeoutMs = 0;
+AbortSignal.timeout = (ms) => { timeoutMs = ms; return originalTimeout(ms); };
+
 await withFetch((_url) => response({ transcript: "Namaskar" }), async () => {
   const result = await recognize();
   assert.deepEqual({ ok: result.ok, text: result.text, provider: result.provider }, { ok: true, text: "Namaskar", provider: "sarvam" });
@@ -27,7 +31,14 @@ await withFetch((_url) => response({ transcript: "Namaskar" }), async () => {
   assert.equal(form.get("mode"), "codemix");
   assert.equal(form.has("language_code"), false, "omitting language_code enables automatic detection");
   assert.deepEqual(JSON.parse(form.get("keyterms")), ["wiring", "fan"]);
+  assert.equal(timeoutMs, 8000);
+  const route = createSttRoute(transcribe);
+  let payload;
+  await route({ file: { buffer: audio, mimetype: "audio/webm" }, body: { lang: "mr-IN" } }, { json(value) { payload = value; return this; }, status() { return this; } });
+  assert.deepEqual(Object.keys(payload).sort(), ["ms", "ok", "provider", "text"]);
+  assert.equal(payload.ok, true);
 });
+AbortSignal.timeout = originalTimeout;
 console.log("PASS Sarvam success uses documented saaras:v4 codemix and auto language detection");
 
 await withFetch((url, init) => {
@@ -78,6 +89,27 @@ const pass = () => { let next = false, status = 200; const req = { ip: "127.0.0.
 assert.equal(pass().next, true);
 assert.deepEqual(pass(), { next: false, status: 429 });
 console.log("PASS daily STT limit blocks requests after one accepted request");
+
+const onceLimit = createSttLimiter({ dailyLimit: 1, now: () => Date.UTC(2026, 11, 13) });
+await withFetch((url) => url.includes("sarvam.ai") ? response({ transcript: "" }) : response({ text: "One successful request" }), async () => {
+  const route = createSttRoute(transcribe);
+  const request = async () => {
+    let status = 200, body;
+    const res = { status(n) { status = n; return this; }, json(value) { body = value; return this; } };
+    let ran = false, operation;
+    onceLimit({ ip: "single-request" }, res, () => { ran = true; operation = route({ file: { buffer: audio, mimetype: "audio/webm" }, body: {} }, res); });
+    if (operation) await operation;
+    return { status, body, ran };
+  };
+  const first = await request();
+  assert.equal(first.ran, true);
+  assert.equal(calls.length, 2, "one accepted request makes two provider attempts");
+  let blockedStatus = 200;
+  onceLimit({ ip: "single-request" }, { status(n) { blockedStatus = n; return this; }, json() { return this; } }, () => assert.fail("limit must stop second request"));
+  assert.equal(blockedStatus, 429);
+  assert.equal(calls.length, 2, "failover does not consume a second daily request");
+});
+console.log("PASS one daily-limit unit covers the Sarvam-to-Groq failover chain");
 
 await withFetch((url) => url.includes("sarvam.ai") ? response({ transcript: "PRIVATE TRANSCRIPT" }) : response({ text: "" }), async () => {
   const logs = [], oldLog = console.log, oldError = console.error;

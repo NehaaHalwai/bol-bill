@@ -78,6 +78,25 @@ function say(t, lang) {
   speechSynthesis.speak(u);
 }
 
+// Capacitor 8 device recognizer. Permissions are requested on first use only;
+// callers retain their audio/transcript state when the system service fails.
+async function listenNative(lang) {
+  const plugin = window.BBNativeSpeech || window.Capacitor?.Plugins?.SpeechRecognition;
+  if (!plugin) throw new Error("native-speech-unavailable");
+  if (plugin.checkPermissions && plugin.requestPermissions) {
+    let permissions = await plugin.checkPermissions();
+    if (permissions.speechRecognition !== "granted")
+      permissions = await plugin.requestPermissions();
+    if (permissions.speechRecognition !== "granted") throw new Error("native-speech-permission-denied");
+  }
+  const { available } = await plugin.available();
+  if (!available) throw new Error("native-speech-unavailable");
+  const result = await plugin.start({ language: LC[lang] || "hi-IN", maxResults: 1, popup: false, partialResults: false });
+  const text = (result.matches || []).find((value) => typeof value === "string" && value.trim());
+  if (!text) throw new Error("native-speech-no-speech");
+  return text.trim();
+}
+
 // Live mic level + ambient-noise estimate (browser noise suppression ON). Used to warn the user in noisy shops.
 let MET;
 async function startMeter(onLvl) {

@@ -55,14 +55,15 @@ Nothing is saved until the worker confirms, so a misheard word never becomes a w
 ## How it works
 
 ```
-Phone mic → audio → Speech server (Express, Whisper large-v3 on Groq)
-          ↘ browser speech recognition (fallback)
+Phone mic → audio → Speech server (Sarvam Saaras v4 → Whisper large-v3 on Groq)
+          ↘ Capacitor phone speech recognition (Android fallback)
+          ↘ browser speech recognition / typed phrase / keypad (last resort)
 text → language normalisation → rule-based parser → editable draft
      → read-back → confirm → local khata (on-device)
                            → Supabase (accounts, row-level security, backup)
 ```
 
-Speech recognition runs through a small server so the speech API key never ships inside the app. If the server or network fails, the app falls back to the browser's speech recognition, the keypad, or typing.
+Speech recognition runs through the server so provider keys never ship inside the app. Each cloud request tries Sarvam Saaras v4 first (`codemix`, automatic language detection, 8-second timeout), then Groq Whisper large-v3 with the selected Hindi, Marathi or English hint and the shop vocabulary prompt. If both providers fail, the server returns `503 STT_UNAVAILABLE`. On Android, a network or server failure then switches to the phone's speech recognizer; if that cannot return a transcript, the recorded audio stays available while the user types the phrase or uses the keypad. The diagnostics screen reports the configured server provider chain.
 
 ## Tech stack
 
@@ -70,7 +71,7 @@ Speech recognition runs through a small server so the speech API key never ships
 |---|---|
 | App | Vanilla JavaScript, HTML, CSS (no framework) |
 | Android | Capacitor 8 (Gradle 9.5.0, JDK 21) |
-| Speech to text | Whisper large-v3 via Groq (server), browser Web Speech API fallback |
+| Speech to text | Sarvam Saaras v4 then Groq Whisper large-v3 (server); Capacitor native speech and browser fallback |
 | Understanding | Custom rule-based parser for Hindi, Marathi, Hinglish and Indian number words |
 | Server | Node.js, Express, Multer; Docker; hosted on Render |
 | Accounts and cloud | Supabase Auth and PostgreSQL with Row Level Security |
@@ -93,7 +94,17 @@ npm install
 GROQ_API_KEY=your_key npm start     # Windows: set GROQ_API_KEY=your_key && npm start
 ```
 
-Server environment variables: `GROQ_API_KEY` (required for Whisper), `GROQ_STT_MODEL`, `STT_PROVIDER`, `STT_DAILY_LIMIT`, `PORT`. The Render health check is `GET /api/health`.
+Server environment variables:
+
+- `SARVAM_API_KEY` — Sarvam subscription key; kept on the server only.
+- `GROQ_API_KEY` — Groq key for the fallback provider; kept on the server only.
+- `STT_DAILY_LIMIT` — maximum accepted STT requests per server-local day (default `400`). A request is counted once before provider failover.
+- `PORT` — HTTP listener port.
+- Optional endpoint overrides for tests or private gateways: `SARVAM_URL` and `GROQ_URL`.
+
+`POST /api/stt` accepts multipart audio up to 2 MB. Success is `{ ok, text, provider, ms }`; when neither provider returns usable text, it responds with `503 { ok:false, code:"STT_UNAVAILABLE" }`. `GET /api/health` reports which providers are configured. No API keys or transcripts are logged. The Render health check is `GET /api/health`.
+
+The Android client uses `@capacitor-community/speech-recognition` 8.0.0, which targets Capacitor 8. It asks for speech-recognition/microphone permission when the native engine is first needed. The generated `www/` build includes the plugin's browser proxy from the installed package before Capacitor sync.
 
 ## Supabase setup
 
@@ -124,7 +135,7 @@ The APK is created at `android/app/build/outputs/apk/debug/app-debug.apk`. `API_
 
 ## Deploy the server on Render
 
-Create a Docker web service from this repo's `main` branch, set `GROQ_API_KEY`, and use `/api/health` as the health check. The free plan sleeps when idle, so open the health URL before a demo or use an uptime monitor.
+Create a Docker web service, set `SARVAM_API_KEY`, `GROQ_API_KEY`, and `STT_DAILY_LIMIT`, and use `/api/health` as the health check. The free plan sleeps when idle, so open the health URL before a demo or use an uptime monitor.
 
 ## Project structure
 

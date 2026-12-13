@@ -16,6 +16,10 @@ async function run() {
   assert.equal(asked, 1, "first use requests native speech permission");
   assert.equal(request.language, "mr-IN");
   assert.equal(request.popup, false);
+  const manifest = fs.readFileSync(__dirname + "/../android/app/src/main/AndroidManifest.xml", "utf8");
+  assert.match(manifest, /android\.speech\.RecognitionService/);
+  assert.match(manifest, /android\.permission\.RECORD_AUDIO/);
+  assert.equal(require("../package.json").dependencies["@capacitor-community/speech-recognition"], "8.0.0");
   console.log("PASS native speech requests permission on first use and returns the transcript");
 
   plugin.start = async () => ({ matches: [] });

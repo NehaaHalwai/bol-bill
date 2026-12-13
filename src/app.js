@@ -107,7 +107,7 @@ const kv = (l, v, c) =>
 const head = (t, s) =>
   `<header class=top><div><small>${esc(s || "")}</small><h1>${esc(t)}</h1></div></header>`;
 function go(scr, x) {
-  const persistent = { micCoach: S.micCoach, live: S.live, liveSince: S.liveSince, micMode: S.micMode, stopping: S.stopping, celebrating: S.celebrating };
+  const persistent = { micCoach: S.micCoach, live: S.live, liveSince: S.liveSince, micMode: S.micMode, stopping: S.stopping, celebrating: S.celebrating, pendingAudio: S.pendingAudio, audioRecovery: S.audioRecovery, engineStatus: S.engineStatus };
   S = Object.assign({ scr, msg: "" }, persistent, x);
   draw();
 }
@@ -257,8 +257,9 @@ function draw() {
     diag: vDiag,
   }[S.scr];
   const offline = typeof navigator !== "undefined" && navigator.onLine === false ? `<section class="card warn" role=status>Offline. Cloud backup internet aate hi dobara hoga.</section>` : "";
+  const engine = S.engineStatus ? `<section class="card stt-engine" role=status>${esc(S.engineStatus)}</section>` : "";
   const cloudOff = !(window.BB_SB && window.BB_SB.url && window.BB_SB.key) ? `<section class="cloud-off" role=status>${tr("cloud.disabled")}</section>` : "";
-  const markup = (S.scr == "lang" || S.scr == "auth" ? f() : nav() + offline + `<main>${f()}</main>`);
+  const markup = (S.scr == "lang" || S.scr == "auth" ? f() : nav() + offline + engine + `<main>${f()}</main>`);
   root.innerHTML = I18N.localizeHtml(cloudOff + markup, D.lang || "hg");
   if (S.micCoach && !localStorage.bb_mic_coach) localStorage.bb_mic_coach = "1";
   animateCounters();
@@ -354,7 +355,9 @@ function vHome() {
   }).join("") : `<div class=empty>${emptyIllustration("dues")}<p>Abhi koi baaki nahi</p><small>Har payment ka hisaab yahin dikhega.</small></div>`;
   const languageNext = I18N.languages[(I18N.languages.indexOf(D.lang || "hg") + 1) % I18N.languages.length];
   const emptyBills = D.bills.some((b) => !b.cancelled) ? "" : `<div class="empty home-empty">${tradeHero()}${emptyIllustration("bills")}<p>Abhi koi bill nahi hai</p><small>Neeche Bolo dabao aur pehla bill banao.</small></div>`;
+  const recovery = S.audioRecovery ? `<section class="card audio-recovery" role=alert><h2>${S.pendingAudio ? tr("voice.keepAudio") : tr("voice.manualFallback")}</h2>${S.pendingAudio ? `<audio controls src="${esc(S.pendingAudioUrl || "")}" aria-label="Saved recording"></audio>` : ""}<textarea id=audio_manual class=inp rows=3 placeholder="Ramesh ka fan repair, labour 2000">${esc(S.say || "")}</textarea><button class="btn grn" onclick="manualAudioGo()">${tr("voice.useTyped")}</button></section>` : "";
   return `<div class=narrow><header class=top><div><small>Namaste${D.owner ? ", " + esc(D.owner) : ""}</small><h1>${esc(D.shop)}</h1>${D.trade ? `<small class=trade-label>${tradeIcon(({Electrician:"electrician",Plumber:"plumber",Tailor:"tailor",Carpenter:"carpenter",Mechanic:"mechanic"})[D.trade] || "mechanic")}${esc(D.trade)}</small>` : ""}</div><button class=pillb aria-label="Change language to ${LN[languageNext]}" onclick="cycleLanguage()">${LN[D.lang]} ↻</button></header>
+  ${recovery}
   <section class="card money-card"><div class=section-heading><h2>Mera Hisaab</h2><small>${I18N.formatDate(Date.now(), D.lang, { weekday:"short",day:"numeric",month:"short" })}</small></div><div class=period-selector role=group aria-label="Choose period">${periodTabs}</div><div class=two period-metrics>${metric("Kamaya",earned,"g")}${metric("Baaki",pending,"r")}</div><div class=chart-heading>${tr("home.chart")}</div>${chart}<button class="btn out pucho" onclick="speakPeriod()">${ic.mic} Pucho</button></section>
   <section class="card app-example"><small>Aise bolke dekho</small><p>Bolo: Ramesh ka fan repair, labour 2000, material 1500</p></section>
   <section class=card><div class=section-heading><h2>Kiske baaki hai</h2><button class="text-link compact" onclick="go('khata')">Sab dekho →</button></div>${topDebtors}</section>
@@ -1078,13 +1081,47 @@ function mic() {
       draw();
       return;
     }
+    if (S.micMode === "native") {
+      S.stopping = true;
+      Promise.resolve(window.BBNativeSpeech?.stop?.() || window.Capacitor?.Plugins?.SpeechRecognition?.stop?.()).catch(() => {});
+      draw();
+      return;
+    }
     const phrase = heard;
     stopMic();
     S.live = 0; S.liveSince = 0; stopMicClock();
     return phrase.length >= 4 ? handle(phrase) : draw();
   }
   S.stopping = false;
-  (window.CLOUD_STT ? micCloud : micBrowser)();
+  if (isNativeSpeech() && (navigator.onLine === false || !window.CLOUD_STT)) return micNative();
+  return (window.CLOUD_STT ? micCloud : micBrowser)();
+}
+function isNativeSpeech() {
+  return !!(window.Capacitor?.isNativePlatform?.() && (window.BBNativeSpeech || window.Capacitor?.Plugins?.SpeechRecognition));
+}
+async function micNative() {
+  S.live = 1; S.micMode = "native"; S.liveSince = Date.now(); S.stopping = false;
+  S.engineStatus = tr("voice.engineNative"); startMicClock(); draw();
+  try {
+    const text = await listenNative(D.lang);
+    S.live = 0; S.liveSince = 0; S.stopping = false; stopMicClock();
+    if (!text) throw new Error("no speech");
+    S.audioRecovery = false; clearPendingAudio();
+    S.engineStatus = tr("voice.engineNative");
+    heard = text; handle(text);
+  } catch {
+    S.live = 0; S.liveSince = 0; S.stopping = false; stopMicClock();
+    S.audioRecovery = true; S.scr = "home"; S.engineStatus = S.pendingAudio ? tr("voice.keepAudio") : tr("voice.manualFallback"); draw();
+  }
+}
+function clearPendingAudio() {
+  if (S.pendingAudioUrl && URL.revokeObjectURL) URL.revokeObjectURL(S.pendingAudioUrl);
+  S.pendingAudio = null; S.pendingAudioUrl = ""; S.audioRecovery = false;
+}
+function manualAudioGo() {
+  const text = ((document.getElementById("audio_manual") || {}).value || "").trim();
+  if (text.length < 4) return;
+  S.say = text; clearPendingAudio(); S.engineStatus = ""; handle(text);
 }
 async function micCloud() {
   S.live = 1;
@@ -1092,6 +1129,7 @@ async function micCloud() {
   S.liveSince = Date.now();
   startMicClock();
   S.msg = "";
+  S.engineStatus = tr("voice.engineSarvam");
   draw();
   try {
     window.CLOUDREC = startRecording((r, fl) => {
@@ -1101,12 +1139,15 @@ async function micCloud() {
       if (z) z.hidden = !(fl > 0.035);
     });
     const { blob, spoke } = await CLOUDREC.done;
+    S.pendingAudio = blob;
+    S.pendingAudioUrl = URL.createObjectURL(blob);
     S.live = 0;
     S.liveSince = 0;
     S.stopping = false;
     stopMicClock();
     if (!spoke) {
-      S.msg = "Kuch sunai nahi diya. Mic ke paas bolo, phir dobara dabao.";
+      S.audioRecovery = true; S.scr = "home";
+      S.engineStatus = tr("voice.keepAudio");
       return draw();
     }
     S.msg = "Samajh raha hoon…";
@@ -1120,24 +1161,21 @@ async function micCloud() {
         body: fd,
       }),
       j = await res.json();
-    if (!res.ok) throw new Error(j.error || "speech service error");
-    if (!(j.transcript || "").trim()) {
-      S.msg = "Awaaz saaf nahi aayi, dobara bolo.";
-      return draw();
-    }
-    heard = j.transcript;
-    handle(j.transcript);
-  } catch (e) {
+    if (!res.ok || j.ok === false) throw new Error("STT_UNAVAILABLE");
+    const transcript = String(j.text || j.transcript || "").trim();
+    if (!transcript) throw new Error("STT_UNAVAILABLE");
+    S.engineStatus = j.provider === "groq" ? tr("voice.engineGroq") : tr("voice.engineSarvam");
+    clearPendingAudio();
+    heard = transcript;
+    handle(transcript);
+  } catch {
     S.live = 0;
     S.liveSince = 0;
     S.stopping = false;
     stopMicClock();
-    S.msg =
-      ERR[e.name == "NotAllowedError" ? "not-allowed" : ""] ||
-      "Cloud voice nahi chali (" +
-        esc(e.message) +
-        "). Browser mic ya Wispr Flow box use karo.";
-    draw();
+    S.engineStatus = tr("voice.engineNative");
+    if (isNativeSpeech()) return micNative();
+    else { S.audioRecovery = true; S.scr = "home"; S.engineStatus = tr("voice.keepAudio"); draw(); }
   }
 }
 

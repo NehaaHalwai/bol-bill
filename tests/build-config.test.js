@@ -15,13 +15,17 @@ const runBuild = (env) =>
   });
 
 try {
-  for (const p of ["scripts", "src", "fonts", "icons"]) mkdir(p);
+  for (const p of ["scripts", "src", "fonts", "icons", "node_modules/@capacitor-community/speech-recognition/dist"]) mkdir(p);
   fs.writeFileSync(path.join(root, "index.html"), "<!doctype html>");
   fs.writeFileSync(path.join(root, "download.html"), "<script>window.BB_APK_URL</script>");
   fs.writeFileSync(path.join(root, "manifest.json"), "{}");
   fs.copyFileSync(
     path.join(__dirname, "../scripts/build-www.js"),
     path.join(root, "scripts/build-www.js"),
+  );
+  fs.copyFileSync(
+    require.resolve("@capacitor-community/speech-recognition/dist/plugin.js"),
+    path.join(root, "node_modules/@capacitor-community/speech-recognition/dist/plugin.js"),
   );
   const sourceConfig = fs.readFileSync(
     path.join(__dirname, "../src/config.js"),
@@ -30,6 +34,8 @@ try {
   const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
   const render = fs.readFileSync(path.join(__dirname, "../render.yaml"), "utf8");
   const docker = fs.readFileSync(path.join(__dirname, "../Dockerfile"), "utf8");
+  assert.match(docker, /COPY package\.json package-lock\.json/);
+  assert.match(docker, /npm ci --omit=dev/);
   for (const key of ["SUPABASE_URL", "SUPABASE_ANON_KEY", "APK_URL"])
     assert.match(render, new RegExp(`key: ${key}`));
   assert.match(docker, /npm run build:www && node server\/index\.js/);
@@ -60,6 +66,7 @@ try {
   assert.strictEqual(browser.BB_SB.key, env.SUPABASE_ANON_KEY);
   assert.strictEqual(browser.BB_APK_URL, env.APK_URL);
   assert.match(fs.readFileSync(path.join(root, "www/download.html"), "utf8"), /BB_APK_URL/);
+  assert.ok(fs.existsSync(path.join(root, "www/src/vendor/speech-recognition.js")));
   assert.strictEqual(fs.readFileSync(path.join(root, "src/config.js"), "utf8"), sourceConfig);
   console.log("PASS build embeds placeholder Supabase environment values");
 

@@ -1000,6 +1000,11 @@
     <script src="src/i18n.js"></script>
     <script src="src/upi.js"></script>
     <script src="src/vendor/qrcode.js"></script>
+    <script>
+      if (window.Capacitor?.isNativePlatform?.() && window.capacitorExports)
+        document.write('<script src="src/vendor/speech-recognition.js"><\/script>');
+      window.BBNativeSpeech = window.capacitorSpeechRecognition?.SpeechRecognition || null;
+    </script>
     <script src="src/voice.js"></script>
     <script src="src/db/schema.js"></script>
     <script src="src/db/repo.js"></script>
