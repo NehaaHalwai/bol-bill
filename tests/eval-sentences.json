@@ -22,5 +22,10 @@
 {"t":"Priya ka kurta stitching chaar sau rupaye","name":"Priya","total":400},
 {"t":"Mahesh ka bike puncture pachaas rupaye","name":"Mahesh","total":50},
 {"t":"Farhan ke ghar paint ka kaam das hazaar rupaye paanch hazaar diye","name":"Farhan","total":10000,"paid":5000},
-{"t":"Dinesh ka AC service do hazaar paanch sau","name":"Dinesh","total":2500}
+{"t":"Dinesh ka AC service do hazaar paanch sau","name":"Dinesh","total":2500},
+{"t":"10 laptop kharide 40000 each","type":"stock","intent":"buy","qty":10,"rate":40000,"item":"laptop"},
+{"t":"2 laptop becha Ramesh ko 45000","type":"stock","intent":"sell","qty":2,"rate":45000,"item":"laptop","customer":"Ramesh"},
+{"t":"kitne laptop bache","type":"stock","intent":"stock","item":"laptop"},
+{"t":"sabse zyada kya bika","type":"stock","intent":"bestSellers"},
+{"t":"kya khatam ho raha hai","type":"stock","intent":"lowStock"}
 ]
