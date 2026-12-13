@@ -64,6 +64,7 @@ K.clean = (d) => ({
   shop: clean(d.shop) || "Meri Dukaan",
   owner: clean(d.owner), trade: clean(d.trade), upi: clean(d.upi),
   phone: String(d.phone || "").replace(/\D/g, "").slice(0, 13),
+  qrImage: typeof d.qrImage === "string" && d.qrImage.length <= 524288 && /^data:image\/(?:png|jpeg|webp);base64,[A-Za-z0-9+/]+=*$/.test(d.qrImage) ? d.qrImage : "",
   bills: (Array.isArray(d.bills) ? d.bills : []).map((b) => ({
     no: +b.no || 0,
     name: clean(b.name) || "Grahak",

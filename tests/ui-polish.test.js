@@ -6,7 +6,7 @@ const root = { innerHTML: "" };
 const nodes = {};
 const opened = [];
 const c = vm.createContext({
-  console, Date, Math, JSON, URL, Blob, setTimeout, clearTimeout,
+  console, Date, Math, JSON, URL, URLSearchParams, Blob, setTimeout, clearTimeout,
   navigator: { onLine: true, share: null, clipboard: { writeText: async () => {} } },
   localStorage: store,
   document: { getElementById: (id) => id === "app" ? root : nodes[id] || null, createElement: () => ({ click() {} }) },
@@ -20,11 +20,14 @@ store.bolbill2 = JSON.stringify({ lang: "hg", shop: "Kale & Sons", owner: "Neha"
   { no: 1, name: "Ramesh", phone: "919876543210", job: "Fan repair", items: [{ n: "Fan", a: 2000 }], total: 2000, paid: 500, pays: [{ a: 500, ts: Date.now() }], ts: Date.now(), date: "today" },
   { no: 2, name: "Asha", job: "Wiring", total: 1000, paid: 0, pays: [], ts: Date.now(), date: "today" },
 ] });
-for (const f of ["numbers", "deva", "parser", "config", "cloud-config", "cloud", "khata", "voice", "diag", "stats", "upi", "app"]) load(f);
+for (const f of ["numbers", "deva", "parser", "config", "cloud-config", "cloud", "khata", "voice", "diag", "stats", "upi"]) load(f);
+load("qrcode", fs.readFileSync(__dirname + "/../src/vendor/qrcode.js", "utf8"));
+load("app");
 vm.runInContext("say = (m) => { window.spoken = m }", c);
 const run = (code) => vm.runInContext(code, c);
 
 run("go('home')");
+assert.equal(run("S.micCoach"), true, "first run shows a mic coach mark");
 assert.match(root.innerHTML, /Aaj ka hisaab/);
 assert.match(root.innerHTML, /Aaj mila/);
 assert.match(root.innerHTML, /Aaj bill/);
@@ -32,9 +35,11 @@ assert.match(root.innerHTML, /Is hafte/);
 assert.match(root.innerHTML, /Is mahine/);
 assert.match(root.innerHTML, /Total baaki/);
 assert.match(root.innerHTML, /Kiske baaki hai/);
+assert.match(root.innerHTML, /upi_id/);
+assert.match(root.innerHTML, /upi_image/);
 assert.match(root.innerHTML, /Ramesh/);
 assert.match(root.innerHTML, /Paisa mila/);
-assert.match(root.innerHTML, /Yaad dilao/);
+assert.match(root.innerHTML, /WhatsApp reminder/);
 assert.match(root.innerHTML, /mic-coach/);
 
 for (const screen of ["home", "khata", "kamai", "cust", "bill", "confirm"]) {
@@ -59,12 +64,21 @@ assert.match(root.innerHTML, /upi-qr/);
 assert.match(root.innerHTML, /upi:\/\/pay/);
 assert.match(run("bmsg(D.bills[0])"), /upi:\/\/pay/);
 run("remind('Ramesh')");
+assert.match(root.innerHTML, /upi-qr/);
+run("sendReminder('Ramesh')");
 assert(decodeURIComponent(opened.at(-1)).includes("upi://pay?"));
 
 run("go('auth',{mode:'up'})");
 assert.match(root.innerHTML, /signupStep/);
-assert.match(root.innerHTML, /showPassword/);
+assert.match(root.innerHTML, /togglePassword/);
 assert.match(root.innerHTML, /a_email/);
+nodes.a_name = { value: "Neha" };
+nodes.a_email = { value: "neha@example.test" };
+nodes.a_pw = { value: "password123" };
+run("togglePassword()");
+assert.match(root.innerHTML, /type=text value="password123"/);
+run("togglePassword()");
+assert.match(root.innerHTML, /type=password value="password123"/);
 run("signupNext()");
 assert.match(root.innerHTML, /a_shop/);
 assert.match(root.innerHTML, /a_upi/);
@@ -76,8 +90,16 @@ assert.doesNotMatch(root.innerHTML, /mic-coach/);
 run("go('home')");
 assert.doesNotMatch(root.innerHTML, /mic-coach/);
 
-for (const name of ["electrician", "plumber", "tailor", "carpenter", "mechanic", "whatsapp", "check", "rupee"]) {
+for (const name of ["electrician", "plumber", "tailor", "carpenter", "mechanic"]) {
   assert.match(run(`tradeIcon('${name}')`), /<svg/);
 }
+for (const icon of ["whatsapp", "check", "rupee"]) assert.match(run(`ic.${icon}`), /<svg/);
 assert.match(run("emptyIllustration('ledger')"), /<svg/);
+assert.match(fs.readFileSync(__dirname + "/../sw.js", "utf8"), /src\/stats\.js/);
+assert.match(fs.readFileSync(__dirname + "/../sw.js", "utf8"), /src\/upi\.js/);
+assert.match(fs.readFileSync(__dirname + "/../sw.js", "utf8"), /src\/vendor\/qrcode\.js/);
+const html = fs.readFileSync(__dirname + "/../index.html", "utf8");
+assert.match(html, /\.auth-form \.inp[^}]*font:500 16px/);
+assert.match(html, /prefers-reduced-motion/);
+assert.match(html, /@keyframes confetti/);
 console.log("PASS dashboard, mic dock, voice answers, UPI views, onboarding, icons and empty states");

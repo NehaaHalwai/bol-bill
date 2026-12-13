@@ -17,7 +17,7 @@ const runBuild = (env) =>
 try {
   for (const p of ["scripts", "src", "fonts", "icons"]) mkdir(p);
   fs.writeFileSync(path.join(root, "index.html"), "<!doctype html>");
-  fs.writeFileSync(path.join(root, "download.html"), '<a href="__APK_URL__">APK</a>');
+  fs.writeFileSync(path.join(root, "download.html"), "<script>window.BB_APK_URL</script>");
   fs.writeFileSync(path.join(root, "manifest.json"), "{}");
   fs.copyFileSync(
     path.join(__dirname, "../scripts/build-www.js"),
@@ -28,6 +28,12 @@ try {
     "utf8",
   );
   const html = fs.readFileSync(path.join(__dirname, "../index.html"), "utf8");
+  const render = fs.readFileSync(path.join(__dirname, "../render.yaml"), "utf8");
+  const docker = fs.readFileSync(path.join(__dirname, "../Dockerfile"), "utf8");
+  for (const key of ["SUPABASE_URL", "SUPABASE_ANON_KEY", "APK_URL"])
+    assert.match(render, new RegExp(`key: ${key}`));
+  assert.match(docker, /npm run build:www && node server\/index\.js/);
+  assert.match(fs.readFileSync(path.join(__dirname, "../server/index.js"), "utf8"), /app\.get\("\/download"/);
   assert(html.indexOf('src="src/config.js"') < html.indexOf('src="src/cloud.js"'));
   fs.writeFileSync(path.join(root, "src/config.js"), sourceConfig);
 
@@ -52,7 +58,8 @@ try {
   assert.strictEqual(browser.BB_SUPABASE_ANON_KEY, env.SUPABASE_ANON_KEY);
   assert.strictEqual(browser.BB_SB.url, env.SUPABASE_URL);
   assert.strictEqual(browser.BB_SB.key, env.SUPABASE_ANON_KEY);
-  assert.match(fs.readFileSync(path.join(root, "www/download.html"), "utf8"), new RegExp(env.APK_URL.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  assert.strictEqual(browser.BB_APK_URL, env.APK_URL);
+  assert.match(fs.readFileSync(path.join(root, "www/download.html"), "utf8"), /BB_APK_URL/);
   assert.strictEqual(fs.readFileSync(path.join(root, "src/config.js"), "utf8"), sourceConfig);
   console.log("PASS build embeds placeholder Supabase environment values");
 
@@ -72,7 +79,8 @@ try {
   assert.strictEqual(emptyBrowser.BB_API, "");
   assert.strictEqual(emptyBrowser.BB_SUPABASE_URL, "");
   assert.strictEqual(emptyBrowser.BB_SUPABASE_ANON_KEY, "");
-  assert.match(fs.readFileSync(path.join(root, "www/download.html"), "utf8"), /href=""/);
+  assert.strictEqual(emptyBrowser.BB_APK_URL, "");
+  assert.match(fs.readFileSync(path.join(root, "www/download.html"), "utf8"), /BB_APK_URL/);
   console.log("PASS build leaves Supabase config empty when environment is absent");
 } finally {
   fs.rmSync(root, { recursive: true, force: true });

@@ -12,13 +12,14 @@ const bills = [
 ];
 
 assert.equal(Stats.earnedToday(bills, now), 500, "today sums dated payments and bill-date fallback, excluding cancelled bills");
-assert.equal(Stats.earnedWeek(bills, now), 650, "week starts at local Monday midnight");
-assert.equal(Stats.earnedMonth(bills, now), 650, "month starts at local midnight on day one");
+assert.equal(Stats.earnedWeek(bills, now), 950, "week starts at local Monday midnight");
+assert.equal(Stats.earnedMonth(bills, now), 950, "month starts at local midnight on day one");
 assert.equal(Stats.pendingTotal(bills), 2250);
 assert.deepEqual(JSON.parse(JSON.stringify(Stats.owers(bills))), [
   { name: "Asha", amount: 700 },
-  { name: "Mina", amount: 550 },
   { name: "Ravi", amount: 700 },
+  { name: "Mina", amount: 550 },
+  { name: "Old fallback", amount: 300 },
 ].sort((a, b) => b.amount - a.amount || a.name.localeCompare(b.name)));
 assert.equal(Stats.billedToday(bills, now), 1300, "today billed excludes cancelled bills");
 assert.equal(Stats.earnedToday([], now), 0);

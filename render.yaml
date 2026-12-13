@@ -4,10 +4,16 @@ services:
     name: bol-bill
     runtime: docker
     plan: free
-    branch: finale
+    branch: ui-polish
     healthCheckPath: /api/health
     envVars:
       - key: GROQ_API_KEY
+        sync: false
+      - key: SUPABASE_URL
+        sync: false
+      - key: SUPABASE_ANON_KEY
+        sync: false
+      - key: APK_URL
         sync: false
       - key: STT_DAILY_LIMIT
         value: "150"

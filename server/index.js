@@ -1,10 +1,13 @@
 import express from "express";
 import multer from "multer";
 import path from "node:path";
+import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { transcribe, provider } from "./stt.js";
 
 const root = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
+const builtRoot = path.join(root, "www");
+const publicRoot = existsSync(builtRoot) ? builtRoot : root;
 const app = express();
 app.set("trust proxy", 1);
 // The Android app runs from https://localhost (Capacitor), so allow that origin to call the API.
@@ -78,16 +81,17 @@ app.post("/api/stt", limit, upload.single("audio"), async (req, res) => {
 
 app.get("/sw.js", (_req, res) => {
   res.set("Cache-Control", "no-cache");
-  res.sendFile(path.join(root, "sw.js"));
+  res.sendFile(path.join(publicRoot, "sw.js"));
 });
 app.get("/manifest.json", (_req, res) => {
   res.type("application/manifest+json");
-  res.sendFile(path.join(root, "manifest.json"));
+  res.sendFile(path.join(publicRoot, "manifest.json"));
 });
-app.use("/icons", express.static(path.join(root, "icons")));
-app.use("/src", express.static(path.join(root, "src")));
-app.use("/fonts", express.static(path.join(root, "fonts")));
-app.get("/", (_req, res) => res.sendFile(path.join(root, "index.html")));
+app.use("/icons", express.static(path.join(publicRoot, "icons")));
+app.use("/src", express.static(path.join(publicRoot, "src")));
+app.use("/fonts", express.static(path.join(publicRoot, "fonts")));
+app.get("/", (_req, res) => res.sendFile(path.join(publicRoot, "index.html")));
+app.get("/download", (_req, res) => res.sendFile(path.join(publicRoot, "download.html")));
 app.listen(process.env.PORT || 3000, () =>
   console.log("Bol-Bill listening on " + (process.env.PORT || 3000)),
 );

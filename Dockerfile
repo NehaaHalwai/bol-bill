@@ -5,4 +5,4 @@ RUN cd server && npm install --omit=dev
 COPY . .
 ENV PORT=3000
 EXPOSE 3000
-CMD ["node", "server/index.js"]
+CMD ["sh", "-c", "npm run build:www && node server/index.js"]

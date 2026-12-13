@@ -1,5 +1,5 @@
 let D = K.load() || K.seed(),
-  S = { scr: Cloud.on && !Cloud.uid() && !localStorage.bb_guest ? "auth" : D.lang ? "home" : "lang", msg: "" },
+  S = { scr: Cloud.on && !Cloud.uid() && !localStorage.bb_guest ? "auth" : D.lang ? "home" : "lang", msg: "", micCoach: !localStorage.bb_mic_coach, signupStep: 1 },
   fails = 0,
   prev = "";
 const root = document.getElementById("app");
@@ -39,24 +39,50 @@ const ic = {
   chart: P("M4 20V10h4v10H4zm6 0V4h4v16h-4zm6 0v-7h4v7h-4z"),
   send: P("M2 21l21-9L2 3v7l15 2-15 2z"),
   dl: P("M11 3h2v9l3-3 1.4 1.4L12 16l-5.4-5.6L8 9l3 3V3zM5 19h14v2H5z"),
+  rupee: P("M5 4h14v2H5zm0 4h14v2h-6a5 5 0 0 1-4 4l7 7h-3l-8-8v-2h3a3 3 0 0 0 3-1H5z"),
+  whatsapp: P("M12 2a9 9 0 0 0-7.8 13.5L3 22l6.7-1.2A9 9 0 1 0 12 2zm0 16a7 7 0 0 1-3.6-1l-.5-.3-2.8.5.5-2.8-.3-.5A7 7 0 1 1 12 18zm3.8-5.2c-.2-.1-1.2-.6-1.4-.7-.2-.1-.3-.1-.5.1s-.5.7-.7.8-.3.2-.5.1a5.6 5.6 0 0 1-2.8-2.4c-.2-.3.2-.3.6-1.1.1-.2 0-.3 0-.5l-.6-1.4c-.2-.4-.4-.4-.5-.4h-.5c-.2 0-.4.1-.6.3s-.8.8-.8 1.8.8 2.1.9 2.2c.1.2 1.6 2.5 4 3.4 1.5.7 2.1.7 2.9.6.5-.1 1.2-.5 1.4-1 .2-.5.2-.9.1-1s-.2-.2-.5-.3z"),
+  check: P("M9 16.2 4.8 12l-1.4 1.4L9 19l12-12-1.4-1.4z"),
 };
 const rs = (n) => "₹" + Number(n).toLocaleString("en-IN");
 const jsArg = (v) => esc(JSON.stringify(String(v == null ? "" : v)));
 const names = () => [...new Set(D.bills.map((b) => b.name))];
-const pend = (n) =>
-  D.bills
-    .filter((b) => !b.cancelled && (!n || b.name == n))
-    .reduce((s, b) => s + b.total - b.paid, 0);
+const pend = (n) => Stats.pendingTotal(n ? D.bills.filter((b) => b.name == n) : D.bills);
 const save = () => K.save(D);
 // Every payment is stored with its own date, so "this week / this month" is exact.
 const addPay = (b, a) => {
-  if (a > 0) { (b.pays = b.pays || []).push({ a, ts: Date.now() }); b.paid += a; }
+  if (a > 0) { (b.pays = b.pays || []).push({ a, ts: Date.now() }); b.paid += a; celebratePayment(); }
 };
-const recv = (from, n) =>
-  D.bills.filter((b) => !b.cancelled && (!n || b.name == n)).reduce((s, b) =>
-    s + (b.pays || (b.paid ? [{ a: b.paid, ts: b.ts }] : [])).filter((p) => p.ts >= from).reduce((t, p) => t + p.a, 0), 0);
-const WEEK = () => Date.now() - 6048e5, MONTH = () => new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime();
-const owers = () => names().filter((n) => pend(n) > 0).sort((a, b) => pend(b) - pend(a));
+let celebrateTimer;
+function celebratePayment() {
+  S.celebrating = true;
+  clearTimeout(celebrateTimer);
+  celebrateTimer = setTimeout(() => { S.celebrating = false; draw(); }, 1400);
+}
+const owers = () => Stats.owers(D.bills).map((o) => o.name);
+const TRADE_ICON_PATHS = {
+  electrician: "M13 2 4 14h6l-1 8 11-14h-7z",
+  plumber: "M12 2C9 7 5 10 5 15a7 7 0 0 0 14 0c0-5-4-8-7-13zm0 17a4 4 0 0 1-4-4h2a2 2 0 0 0 2 2z",
+  tailor: "M4 20 20 4M5 4l15 16M7 7l3 3m4 4 3 3M4 3l3 3-2 2-3-3zm16 13 3 3-2 2-3-3z",
+  carpenter: "M3 5h10l-2-2 2-2 6 6-2 2-2-2v5l-4 4-3-3 4-4H3zm11 9 7 7-2 2-7-7z",
+  mechanic: "M22 19.6 13.4 11a6 6 0 0 0-7.7-7.7l3.7 3.7-3.4 3.4-3.7-3.7A6 6 0 0 0 10 14.4l8.6 8.6a2.4 2.4 0 0 0 3.4-3.4z",
+};
+function tradeIcon(name) {
+  const key = String(name || "").toLowerCase();
+  const path = TRADE_ICON_PATHS[key] || "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20z";
+  return `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path fill="currentColor" d="${path}"/></svg>`;
+}
+function emptyIllustration(kind) {
+  const title = kind === "ledger" ? "Khali khata" : "Abhi koi hisaab nahi";
+  return `<svg class="empty-art" viewBox="0 0 160 100" role="img" aria-label="${title}"><path d="M30 14h100v72H30z" fill="#fbf7ea" stroke="#1d2433" stroke-width="4"/><path d="M46 34h68M46 50h45M46 66h32" fill="none" stroke="#7a1f2b" stroke-width="5" stroke-linecap="round"/><circle cx="118" cy="68" r="18" fill="#e3a008" stroke="#1d2433" stroke-width="3"/><path d="m110 68 6 6 11-13" fill="none" stroke="#1d2433" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+}
+function qrCodeBlock(amount, imageFallback) {
+  const url = UPI.paymentUrl({ upi: D.upi, shop: D.shop, amount });
+  if (url && typeof qrcode === "function") {
+    try { const qr = qrcode(0, "M"); qr.addData(url); qr.make(); return `<section class="upi-qr" data-upi="${esc(url)}"><div>${qr.createSvgTag(4, 4)}</div><b>UPI se ${rs(amount)} bharein</b><small>${esc(D.upi)}</small></section>`; } catch (e) {}
+  }
+  return imageFallback && D.qrImage ? `<section class="upi-qr"><img src="${D.qrImage}" alt="Dukaan ka UPI QR code"><small>UPI QR</small></section>` : "";
+}
+function countValue(amount, style = "") { return `<b class="count-up ${style}" data-count="${Math.max(0, Math.round(amount))}">${rs(amount)}</b>`; }
 function sendWA(b) {
   location.href = `https://wa.me/${b.phone || ""}?text=${encodeURIComponent(bmsg(b))}`;
 }
@@ -73,7 +99,8 @@ const kv = (l, v, c) =>
 const head = (t, s) =>
   `<header class=top><div><small>${esc(s || "")}</small><h1>${esc(t)}</h1></div></header>`;
 function go(scr, x) {
-  S = Object.assign({ scr, msg: "" }, x);
+  const persistent = { micCoach: S.micCoach, live: S.live, liveSince: S.liveSince, micMode: S.micMode, stopping: S.stopping, celebrating: S.celebrating };
+  S = Object.assign({ scr, msg: "" }, persistent, x);
   draw();
 }
 function setLang(l) {
@@ -88,35 +115,84 @@ function nav() {
     (k == "khata" && S.scr == "cust")
       ? "on"
       : "";
-  return `<nav class=nav><div class=logo><i>बि</i>Bol-Bill</div><div class=tabs>${[
-    ["home", "Home", ic.home],
-    ["khata", "Khata", ic.book],
-    ["kamai", "Kamai", ic.chart],
-  ]
-    .map(
-      (x) =>
-        `<button class="${a(x[0])}" onclick="go('${x[0]}')">${x[2]}<span>${x[1]}</span></button>`,
-    )
-    .join("")}</div></nav>`;
+  return `<nav class=nav aria-label="Main navigation"><div class=navrow><div class=navgroup>
+    <button class="${a("home")}" onclick="go('home')">${ic.home}<span>Home</span></button>
+    <button class="${a("khata")}" onclick="go('khata')">${ic.book}<span>Khata</span></button></div>
+    <div class=mic-dock><button class="mic-nav ${S.live ? "on" : ""}" onclick="mic()" aria-label="${S.live ? "Stop recording" : "Bolo, start voice entry"}" aria-pressed="${!!S.live}">${ic.mic}<b>Bolo</b></button>
+      <small class=mic-status role=status>${S.live ? (S.stopping ? "Ruk raha hoon" : "Sun raha hoon") : "Tap karke bolo"} · <span class=mic-timer>${micElapsed()}</span></small>
+      <small class=mic-example>Bolo: Ramesh ka fan repair, labour 2000, material 1500</small></div>
+    <div class=navgroup right><button class="${a("kamai")}" onclick="go('kamai')">${ic.chart}<span>Kamai</span></button></div>
+  </div>${S.micCoach ? `<div class=mic-coach role=note><span>Pehli baar? Bolo dabao, apne hisaab ki baat seedhi bolo.</span><button aria-label="Close tip" onclick="dismissMicCoach()">×</button></div>` : ""}${S.celebrating ? `<div class="pay-celebrate" role=status>${ic.check}<b>Paisa mil gaya!</b><i>✦</i><i>✦</i><i>✦</i></div>` : ""}</nav>`;
+}
+function dismissMicCoach() { localStorage.bb_mic_coach = "1"; S.micCoach = false; draw(); }
+function micElapsed() {
+  const seconds = S.liveSince ? Math.floor((Date.now() - S.liveSince) / 1000) : 0;
+  return `${String(Math.floor(seconds / 60)).padStart(2, "0")}:${String(seconds % 60).padStart(2, "0")}`;
+}
+function animateCounters() {
+  if (!root.querySelectorAll || typeof requestAnimationFrame !== "function") return;
+  const reduce = typeof matchMedia === "function" && matchMedia("(prefers-reduced-motion: reduce)").matches;
+  for (const node of root.querySelectorAll(".count-up[data-count]")) {
+    const target = Number(node.dataset.count) || 0;
+    if (reduce) { node.textContent = rs(target); continue; }
+    const started = performance.now();
+    const frame = (time) => {
+      const progress = Math.min(1, (time - started) / 500);
+      node.textContent = rs(Math.round(target * (1 - Math.pow(1 - progress, 3))));
+      if (progress < 1) requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  }
 }
 const TRADES = ["Electrician", "Plumber", "Tailor", "Carpenter", "Mechanic", "Painter", "Other"];
 function vAuth() {
-  const up = S.mode == "up",
-    f = (id, ph, t) => `<input id=${id} class=inp type=${t || "text"} placeholder="${ph}" autocomplete=off style="margin-bottom:8px">`,
-    sel = (id, o) => `<select id=${id} class=inp style="margin-bottom:8px">${o}</select>`;
-  return `<div class=welcome><div class="logo big"><i>बि</i>Bol-Bill</div><h1>${up ? "Naya account banao" : "Login karo"}</h1>
-  ${up ? f("a_name", "Aapka naam") + f("a_shop", "Dukaan / kaam ka naam") + sel("a_trade", TRADES.map((t) => `<option>${t}</option>`).join("")) + f("a_phone", "Mobile number", "tel") + f("a_upi", "UPI ID (optional)") : ""}
-  ${f("a_email", "Email", "email")}${f("a_pw", "Password (kam se kam 8 akshar)", "password")}
-  ${up ? sel("a_lang", ["hg", "hi", "mr", "en"].map((l) => `<option value=${l}>${LN[l]}</option>`).join("")) : ""}
-  <p id=a_msg class=mut style="color:#b3342a;min-height:20px">${esc(S.msg || "")}</p>
-  <button class="btn grn" onclick="authGo()">${up ? "Account banao" : "Login"}</button>
-  <button class="btn ghost" onclick="go('auth',{mode:'${up ? "in" : "up"}'})">${up ? "Pehle se account hai? Login" : "Naya account banao"}</button>
-  <button class="btn ghost" onclick="guest()">Bina account ke dekho</button></div>`;
+  const up = S.mode == "up", step = S.signupStep || 1, form = S.signup || {};
+  const field = (id, label, type = "text", value = "") => `<label class=field for=${id}>${label}<input id=${id} class=inp type=${type} value="${esc(value)}" autocomplete="${id === "a_pw" ? "new-password" : "off"}"></label>`;
+  const password = `<div class=password-field>${field("a_pw", "Password (kam se kam 8 akshar)", S.showPassword ? "text" : "password", up ? form.password : S.authPassword || "")}<button class="btn out sm show-password" type=button onclick="togglePassword()">${S.showPassword ? "Password chhupao" : "Password dikhao"}</button></div>`;
+  const qr = `<label class=field for=a_qr>Apna payment QR (optional)<input id=a_qr class=inp type=file accept="image/png,image/jpeg,image/webp" onchange="signupQrSelected(this)"></label>${form.qrImage ? `<img class=qr-preview src="${form.qrImage}" alt="Uploaded UPI QR preview">` : ""}`;
+  const stepOne = field("a_name", "Aapka naam", "text", form.owner || "") + field("a_email", "Email", "email", form.email || "") + password;
+  const trades = TRADES.map((trade) => `<option ${form.trade === trade ? "selected" : ""}>${trade}</option>`).join("");
+  const stepTwo = field("a_shop", "Dukaan / kaam ka naam", "text", form.shop || "") + `<label class=field for=a_trade>Kaam ${tradeIcon(({Electrician:"electrician",Plumber:"plumber",Tailor:"tailor",Carpenter:"carpenter",Mechanic:"mechanic"})[form.trade] || "electrician")}<select id=a_trade class=inp>${trades}</select></label>` + field("a_phone", "Mobile number", "tel", form.phone || "") + field("a_upi", "UPI ID (optional)", "text", form.upi || "") + qr + `<label class=field for=a_lang>Bhasha<select id=a_lang class=inp>${["hg", "hi", "mr", "en"].map((l) => `<option value=${l} ${form.lang === l ? "selected" : ""}>${LN[l]}</option>`).join("")}</select></label>`;
+  return `<div class=welcome><div class="logo big"><i>बि</i>Bol-Bill</div><h1>${up ? step === 1 ? "Account banao · 1/2" : "Dukaan set karo · 2/2" : "Login karo"}</h1>
+  <form class=auth-form onsubmit="event.preventDefault();${up && step === 1 ? "signupNext()" : "authGo()"}">${up ? step === 1 ? stepOne : stepTwo : field("a_email", "Email", "email", S.authEmail || "") + password}<p id=a_msg class=auth-message role=status>${esc(S.msg || "")}</p>
+  ${up && step === 1 ? `<button class="btn grn" type=submit>Agla kadam</button>` : `<button class="btn grn" type=submit>${up ? "Account banao" : "Login"}</button>`}</form>
+  ${up && step === 2 ? `<button class="text-link" onclick="signupBack()">← Account details badlo</button>` : ""}
+  <button class="text-link" onclick="go('auth',{mode:'${up ? "in" : "up"}',signupStep:1,msg:''})">${up ? "Pehle se account hai? Login" : "Naya account banao"}</button>
+  <button class="text-link" onclick="guest()">Bina account ke dekho</button></div>`;
+}
+function signupNext() {
+  const value = (id) => ((document.getElementById(id) || {}).value || "").trim();
+  const email = value("a_email"), password = (document.getElementById("a_pw") || {}).value || "", owner = value("a_name");
+  S.signup = { ...(S.signup || {}), owner, email, password };
+  if (!owner) { S.msg = "Apna naam likho."; return draw(); }
+  if (!/^\S+@\S+\.\S+$/.test(email)) { S.msg = "Sahi email daalo."; return draw(); }
+  if (password.length < 8) { S.msg = "Password kam se kam 8 akshar ka rakho."; return draw(); }
+  S.signupStep = 2; S.msg = ""; draw();
+}
+function signupBack() {
+  captureSignupFields();
+  S.signupStep = 1; S.msg = ""; draw();
+}
+function captureSignupFields() {
+  const value = (id) => ((document.getElementById(id) || {}).value || "").trim();
+  S.signup = { ...(S.signup || {}), shop: value("a_shop"), trade: value("a_trade"), phone: value("a_phone"), upi: value("a_upi"), lang: value("a_lang") || "hg" };
+}
+function signupQrSelected(input) {
+  captureSignupFields();
+  readQrInput(input).then((data) => { if (data) { S.signup = { ...(S.signup || {}), qrImage: data }; draw(); } }).catch((error) => { S.msg = error.message; draw(); });
+}
+function togglePassword() {
+  const pw = document.getElementById("a_pw"), email = document.getElementById("a_email"), owner = document.getElementById("a_name");
+  if (S.mode === "up" && (S.signupStep || 1) === 1) S.signup = { ...(S.signup || {}), password: pw ? pw.value : "", email: email ? email.value : "", owner: owner ? owner.value : "" };
+  else { S.authPassword = pw ? pw.value : ""; S.authEmail = email ? email.value : ""; }
+  S.showPassword = !S.showPassword; draw();
 }
 async function authGo() {
   const v = (i) => ((document.getElementById(i) || {}).value || "").trim(),
     m = (t) => (document.getElementById("a_msg").textContent = t),
-    up = S.mode == "up", email = v("a_email"), pw = (document.getElementById("a_pw") || {}).value || "";
+    up = S.mode == "up", email = up ? (S.signup || {}).email : v("a_email"), pw = up ? (S.signup || {}).password : (document.getElementById("a_pw") || {}).value || "";
+  if (up && S.signupStep === 1) return signupNext();
+  if (up) captureSignupFields();
   if (!/^\S+@\S+\.\S+$/.test(email)) return m("Sahi email daalo.");
   if (pw.length < 8) return m("Password kam se kam 8 akshar ka rakho.");
   if (up && !v("a_name")) return m("Apna naam likho.");
@@ -124,9 +200,9 @@ async function authGo() {
   try {
     if (up) {
       await Cloud.signUp(email, pw);
-      const p = { owner_name: v("a_name"), shop_name: v("a_shop") || v("a_name"), trade: v("a_trade"), phone: v("a_phone"), upi: v("a_upi"), lang: v("a_lang") };
+      const p = { owner_name: (S.signup || {}).owner, shop_name: v("a_shop") || (S.signup || {}).owner, trade: v("a_trade"), phone: v("a_phone"), upi: v("a_upi"), lang: v("a_lang") || "hg" };
       await Cloud.saveProfile(p);
-      localStorage["bolbill2:" + Cloud.uid()] = JSON.stringify({ lang: p.lang, shop: p.shop_name, owner: p.owner_name, trade: p.trade, phone: p.phone, upi: p.upi, bills: [] });
+      localStorage["bolbill2:" + Cloud.uid()] = JSON.stringify({ lang: p.lang, shop: p.shop_name, owner: p.owner_name, trade: p.trade, phone: p.phone, upi: p.upi, qrImage: (S.signup || {}).qrImage || "", bills: [] });
     } else {
       await Cloud.signIn(email, pw);
       const k = "bolbill2:" + Cloud.uid(), cloud = await Cloud.pull();
@@ -162,12 +238,15 @@ function draw() {
     khata: vKhata,
     kamai: vKamai,
     cust: vCust,
+    reminder: vReminder,
     "payment-confirm": vPaymentConfirm,
     quick: vQuick,
     diag: vDiag,
   }[S.scr];
   const offline = typeof navigator !== "undefined" && navigator.onLine === false ? `<section class="card warn" role=status>Offline. Cloud backup will retry when you're online.</section>` : "";
   root.innerHTML = S.scr == "lang" || S.scr == "auth" ? f() : nav() + offline + `<main>${f()}</main>`;
+  if (S.micCoach && !localStorage.bb_mic_coach) localStorage.bb_mic_coach = "1";
+  animateCounters();
   if (prev != S.scr) {
     scrollTo(0, 0);
     prev = S.scr;
@@ -222,7 +301,7 @@ function custRows() {
       c.n.toLowerCase().includes(qq),
   );
   if (!cs.length)
-    return `<div class=empty><p>Abhi koi bill nahi hai</p><small>Neeche Bolo dabao aur pehla bill banao.</small></div>`;
+    return `<div class=empty>${emptyIllustration("ledger")}<p>Abhi koi bill nahi hai</p><small>Neeche Bolo dabao aur pehla bill banao.</small></div>`;
   if (!list.length)
     return `<div class=empty><small>Koi grahak nahi mila</small></div>`;
   return list
@@ -233,11 +312,7 @@ function custRows() {
     .join("");
 }
 function vHome() {
-  const n = names().filter((x) => pend(x) > 0).length,
-    first = names()[0];
-  window.CH = PH.slice(0, 3).concat(
-    first ? [`${first} ka kitna baaki hai`, "Is hafte kitna kamaya"] : [],
-  );
+  const debtors = Stats.owers(D.bills).slice(0, 5), n = debtors.length;
   const ft = [
     ["all", "Sab"],
     ["due", "Baaki"],
@@ -248,23 +323,55 @@ function vHome() {
         `<button class="${(S.f || "all") == x[0] ? "on" : ""}" onclick="S.f='${x[0]}';draw()">${x[1]}</button>`,
     )
     .join("");
-  const sheet = S.sheet
-    ? `<div class=scrim onclick="closeSheet()"></div><section class=sheet><div class=grab></div>${flowCard()}<div class=or><span>ya</span></div>
-  <button class="mic ${S.live ? "on" : ""}" onclick="mic()" aria-label="Bolo">${ic.mic}</button><p class=lbl>${S.live ? "Sun raha hoon… poora bolo" : "Mic dabao aur bolo"}</p><div class=meter><i id=lvl></i></div>
-  <p id=noise class=noise hidden>Shor zyada hai. Mic ke paas bolo, Wispr Flow box ya "Bina bole bill" use karo.</p><p class=st>${esc(S.msg || "")}</p>
-  <div class=chips>${CH.map((p, i) => `<button class=chip onclick="handle(CH[${i}])">${esc(p)}</button>`).join("")}</div>
-  <button class="btn out" onclick="go('quick')">Bina bole bill banao</button><button class="btn ghost" onclick="closeSheet()">Band karo</button></section>`
-    : "";
-  return `<div class=narrow style="max-width:600px"><header class=top><div><small>Namaste</small><h1>${esc(D.shop)}</h1></div><button class=pillb onclick="D.lang=null;go('lang')">${LN[D.lang]}</button></header>
-  <section class=hero><small>Total baaki</small><div class=amt>${rs(pend())}</div><small>${n ? n + " grahak se" : "Abhi koi udhaar nahi"}</small></section>
-  <input class=srch placeholder="Grahak dhundo" value="${esc(S.q || "")}" oninput="S.q=this.value;document.getElementById('cl').innerHTML=custRows()"><div class=ftabs>${ft}</div>
+  const metric = (label, value, color = "") => `<div class=tile><small>${label}</small>${countValue(value, color)}</div>`;
+  const topDebtors = debtors.length ? debtors.map((customer) => {
+    return `<div class="li debtor"><div class=gr><b>${esc(customer.name)}</b><small>${rs(customer.amount)} pending</small></div><div class=debtor-actions><button class="icon-action" aria-label="WhatsApp reminder for ${esc(customer.name)}" onclick="remind(${jsArg(customer.name)})">${ic.whatsapp}<span>Yaad</span></button><button class="btn grn sm" onclick="paid(${jsArg(customer.name)})">Paisa mila</button></div></div>`;
+  }).join("") : `<div class=empty>${emptyIllustration("ledger")}<p>Abhi koi baaki nahi</p><small>Har payment ka hisaab yahin dikhega.</small></div>`;
+  return `<div class=narrow style="max-width:680px"><header class=top><div><small>Namaste${D.owner ? ", " + esc(D.owner) : ""}</small><h1>${esc(D.shop)}</h1>${D.trade ? `<small class=trade-label>${tradeIcon(({Electrician:"electrician",Plumber:"plumber",Tailor:"tailor",Carpenter:"carpenter",Mechanic:"mechanic"})[D.trade] || "mechanic")}${esc(D.trade)}</small>` : ""}</div><button class=pillb onclick="D.lang=null;go('lang')">${LN[D.lang]}</button></header>
+  <section class="card day-card"><div class=section-heading><h2>Aaj ka hisaab</h2><small>${new Date().toLocaleDateString("en-IN",{weekday:"short",day:"numeric",month:"short"})}</small></div><div class=two>${metric("Aaj mila",Stats.earnedToday(D.bills),"g")}${metric("Aaj bill",Stats.billedToday(D.bills),"tot")}</div></section>
+  <section class="tiles summary-tiles">${metric("Is hafte",Stats.earnedWeek(D.bills),"g")}${metric("Is mahine",Stats.earnedMonth(D.bills),"g")}${metric("Total baaki",Stats.pendingTotal(D.bills),"r")}</section>
+  <section class=card><div class=section-heading><h2>Kiske baaki hai</h2><button class="text-link compact" onclick="go('khata')">Sab dekho →</button></div>${topDebtors}</section>
+  <input class=srch aria-label="Grahak dhundo" placeholder="Grahak dhundo" value="${esc(S.q || "")}" oninput="S.q=this.value;document.getElementById('cl').innerHTML=custRows()"><div class=ftabs>${ft}</div>
   <section class=card id=cl style="padding:4px 14px">${custRows()}</section>
-  <details class=card><summary>Mera account</summary><p class=mut>${Cloud.uid() ? esc(Cloud.email()) + (D.trade ? " · " + esc(D.trade) : "") : "Guest mode: data sirf is phone par hai"}</p>${Cloud.uid() ? `<p class=mut>Cloud backup: ${{ ok: "ho gaya ✓", offline: "internet aate hi hoga" }[Cloud.state] || "chalu hai"}</p>` : ""}<button class="btn out sm" onclick="logout()">${Cloud.uid() ? "Logout" : "Login / Sign up"}</button></details><details class=card><summary>Dukaan ka naam badlo</summary><div class=chips>${SHOPS.map((s) => `<button class="chip ${s == D.shop ? "sel" : ""}" onclick="D.shop='${s}';save();draw()">${s}</button>`).join("")}</div></details><details class=card><summary>Backup (data surakshit rakho)</summary><button class="btn out sm" onclick="backup()">Backup download karo</button><button class="btn out sm" onclick="go('diag')">Device check</button><label class="btn out sm" style="cursor:pointer">Backup restore karo<input type=file accept=".json,application/json" hidden onchange="restore(this)"></label><small class=mut>Data sirf is browser me save hota hai. Regular backup lo.</small></details></div>
-  <button class=fab onclick="openSheet()">${ic.mic}<span>Bolo</span></button>${sheet}`;
+  <details class=card><summary>Mera account</summary><p class=mut>${Cloud.uid() ? esc(Cloud.email()) + (D.trade ? " · " + esc(D.trade) : "") : "Guest mode: data sirf is phone par hai"}</p>${Cloud.uid() ? `<p class=mut>Cloud backup: ${{ ok: "ho gaya ✓", offline: "internet aate hi hoga" }[Cloud.state] || "chalu hai"}</p>` : ""}<button class="btn out sm" onclick="logout()">${Cloud.uid() ? "Logout" : "Login / Sign up"}</button></details>
+  <details class=card><summary>Dukaan aur payment details</summary><label class=field for=shop_name>Dukaan ka naam<input id=shop_name class=inp value="${esc(D.shop)}" onchange="saveShopSettings()"></label><label class=field for=owner_name>Aapka naam<input id=owner_name class=inp value="${esc(D.owner || "")}" onchange="saveShopSettings()"></label><label class=field for=upi_id>UPI ID<input id=upi_id class=inp value="${esc(D.upi || "")}" placeholder="naam@bank" onchange="saveShopSettings()"></label><label class=field for=upi_image>Ya apna QR image upload karein<input id=upi_image class=inp type=file accept="image/png,image/jpeg,image/webp" onchange="saveUpiQr(this)"></label>${D.qrImage ? `<img class=qr-preview src="${D.qrImage}" alt="Saved UPI QR image">` : ""}${qrCodeBlock(pend(),true)}<p class=st id=settings_msg role=status></p></details>
+  <details class=card><summary>Backup (data surakshit rakho)</summary><button class="btn out sm" onclick="backup()">Backup download karo</button><button class="btn out sm" onclick="go('diag')">Device check</button><label class="btn out sm" style="cursor:pointer">Backup restore karo<input type=file accept=".json,application/json" hidden onchange="restore(this)"></label><small class=mut>Data sirf is browser me save hota hai. Regular backup lo.</small></details>
+  <details class=phrase-details><summary>Phrase type karke bill banao</summary>${flowCard()}</details></div>`;
+}
+function saveShopSettings() {
+  const shop = document.getElementById("shop_name"), owner = document.getElementById("owner_name"), upi = document.getElementById("upi_id");
+  if (shop && shop.value.trim()) D.shop = clean(shop.value.trim());
+  if (owner) D.owner = clean(owner.value.trim());
+  if (upi) D.upi = clean(upi.value.trim());
+  save(); draw();
+}
+function readQrInput(input) {
+  const file = input && input.files && input.files[0];
+  if (!file) return Promise.resolve("");
+  if (!/^image\/(png|jpeg|webp)$/.test(file.type) || file.size > 524288) return Promise.reject(new Error("PNG, JPG, ya WebP QR 512 KB se chhota hona chahiye."));
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = () => resolve(String(reader.result || ""));
+    reader.onerror = () => reject(new Error("QR image read nahi ho paayi."));
+    reader.readAsDataURL(file);
+  });
+}
+function saveUpiQr(input) {
+  const message = document.getElementById("settings_msg");
+  readQrInput(input).then((data) => {
+    if (!data) return;
+    D.qrImage = data; save(); draw();
+  }).catch((error) => { if (message) message.textContent = error.message; });
 }
 function vPaymentConfirm() {
   const p = S.payment;
   return `${head("Payment confirmation", "Check before saving")}${`<div class=narrow><section class="card sheet"><h2>${esc(p.name)}</h2>${kv("Amount received", rs(p.amount), "g")}${kv("New pending", rs(p.pending), p.pending ? "r" : "g")}</section><button class="btn grn" onclick="confirmVoicePayment()">Confirm payment</button><button class="btn ghost" onclick="go('home')">Cancel</button></div>`}`;
+}
+function vReminder() {
+  const n = S.customer, b = D.bills.find((bill) => bill.name === n && !bill.cancelled), amount = pend(n);
+  if (!b) return `${head("Reminder", "Grahak ka hisaab") }<div class=narrow><p>Grahak nahi mila.</p><button class="btn out" onclick="go('home')">Wapas</button></div>`;
+  const payLink = UPI.paymentUrl({ upi: D.upi, shop: D.shop, amount });
+  return `${head("Payment reminder", n)}<div class=narrow><section class=card>${kv("Baaki amount",rs(amount),"r")}${kv("Dukaan",D.shop)}${D.owner ? kv("Owner",D.owner) : ""}${qrCodeBlock(amount,true)}${payLink ? `<p class=st>UPI link: <a href="${esc(payLink)}">${esc(payLink)}</a></p>` : ""}</section><button class="btn grn" onclick="sendReminder(${jsArg(n)})">${ic.whatsapp} WhatsApp reminder bhejo</button><button class="btn out" onclick="go('cust',{name:${jsArg(n)}})">Khata dekho</button></div>`;
 }
 function confirmVoicePayment() {
   const p = S.payment;
@@ -297,6 +404,9 @@ function micBrowser() {
   if (S.live) return stopMic();
   heard = "";
   S.live = 1;
+  S.micMode = "browser";
+  S.liveSince = Date.now();
+  startMicClock();
   S.msg = "";
   draw();
   startMeter((r, fl) => {
@@ -318,6 +428,8 @@ function micBrowser() {
       clearTimeout(idle);
       stopMeter();
       S.live = 0;
+      S.liveSince = 0;
+      stopMicClock();
       S.msg = ERR[e] || "Awaaz saaf nahi aayi, dobara bolo.";
       draw();
     },
@@ -326,6 +438,8 @@ function micBrowser() {
       stopMeter();
       if (!S.live) return;
       S.live = 0;
+      S.liveSince = 0;
+      stopMicClock();
       heard.length < 4 ? fail(heard) : handle(heard);
     },
   );
@@ -336,6 +450,16 @@ function stopMic() {
   stopListen();
   stopMeter();
 }
+let micClock;
+function startMicClock() {
+  if (typeof setInterval !== "function") return;
+  clearInterval(micClock);
+  micClock = setInterval(() => {
+    const node = root.querySelector && root.querySelector(".mic-timer");
+    if (node) node.textContent = micElapsed();
+  }, 1000);
+}
+function stopMicClock() { if (typeof clearInterval === "function") clearInterval(micClock); micClock = null; }
 function fail(heard) {
   fails++;
   S.say = heard || S.say || "";
@@ -391,8 +515,9 @@ function quickGo() {
 }
 function statement(n) {
   const bs = D.bills.filter((b) => b.name == n && !b.cancelled).sort((a, b) => a.ts - b.ts);
+  const due = pend(n), payLink = UPI.paymentUrl({ upi: D.upi, shop: D.shop, amount: due });
   const t =
-    `${D.shop}${D.owner ? " · " + D.owner : ""}${D.upi ? "\nUPI: " + D.upi : ""}\nHisab: ${n}\n` +
+    `${D.shop}${D.owner ? " · " + D.owner : ""}${D.upi ? "\nUPI: " + D.upi : ""}${payLink ? "\nPay online: " + payLink : ""}\nHisab: ${n}\n` +
     bs
       .map(
         (b) =>
@@ -426,14 +551,16 @@ function handle(raw) {
   fails = 0;
   if (/kitna baaki|baaki kitna/.test(x) && nm)
     return ans(`${nm} ka ${pend(nm)} rupaye baaki hai.`);
+  if (/aaj/.test(x) && /(kamaya|kamai|mila|mile)/.test(x))
+    return ans(`Aaj ${Stats.earnedToday(D.bills)} rupaye mile. Aaj ${Stats.billedToday(D.bills)} rupaye ke bill bane.`);
   const amt = (x.match(/\d[\d,]*/) || [""])[0].replace(/,/g, "");
   if (/mahine|month/.test(x) && /kamaya|kamai|mila|mile/.test(x))
-    return ans(`Is mahine ${recv(MONTH())} rupaye mile. Total ${pend()} rupaye baaki hai.`);
+    return ans(`Is mahine ${Stats.earnedMonth(D.bills)} rupaye mile. Total ${Stats.pendingTotal(D.bills)} rupaye baaki hai.`);
   if (/hafte|kamaya/.test(x))
-    return ans(`Is hafte ${recv(WEEK())} rupaye mile.`);
+    return ans(`Is hafte ${Stats.earnedWeek(D.bills)} rupaye mile.`);
   if (/(kiske|kisse|kis kis|kaun).*baaki|baaki.*(kiske|kisse|kaun)/.test(x)) {
-    const o = owers().slice(0, 3);
-    return ans(o.length ? o.map((n) => `${n} ${pend(n)}`).join(", ") + " rupaye baaki hai." : "Kisi ka baaki nahi hai.");
+    const o = Stats.owers(D.bills).slice(0, 5);
+    return ans(o.length ? o.map((customer) => `${customer.name} ${customer.amount}`).join(", ") + " rupaye baaki hai." : "Kisi ka baaki nahi hai.");
   }
   if (/(bhej|bheji|send|share|whats|wats)/.test(x)) {
     const b = [...D.bills].reverse().find((y) => !y.cancelled && (!nm || y.name == nm));
@@ -681,10 +808,11 @@ function fin() {
   D.bills.push(b);
   save();
   go("bill", { b });
+  if (paidAmt > 0) { celebratePayment(); draw(); }
   say("Bill taiyaar. WhatsApp pe bhejo?", D.lang);
 }
 const bmsg = (b) =>
-  `${D.shop}${D.owner ? "\nOwner: " + D.owner : ""}${D.upi ? "\nUPI: " + D.upi : ""}\nBill #${b.no} (${b.date})\nGrahak: ${b.name}\n${b.job}: ${rs(b.total)}\nMila: ${rs(b.paid)}\n${b.paid >= b.total ? "Dhanyavad!" : "Baaki: " + rs(b.total - b.paid)}`;
+  `${D.shop}${D.owner ? "\nOwner: " + D.owner : ""}${D.upi ? "\nUPI: " + D.upi : ""}${D.upi ? "\nPay online: " + UPI.paymentUrl({upi:D.upi,shop:D.shop,amount:Math.max(0,b.total-b.paid)}) : ""}\nBill #${b.no} (${b.date})\nGrahak: ${b.name}\n${b.job}: ${rs(b.total)}\nMila: ${rs(b.paid)}\n${b.paid >= b.total ? "Dhanyavad!" : "Baaki: " + rs(b.total - b.paid)}`;
 function setPhone(v) {
   const d = v.replace(/\D/g, ""),
     ph = d.length == 10 ? "91" + d : d;
@@ -705,7 +833,7 @@ function vBill() {
   return (
     head("Bill #" + b.no, "Taiyaar hai") +
     `<div class=narrow><section class="card bill"><h3>${esc(D.shop)}</h3>${kv("Tarikh", b.date)}${kv("Grahak", b.name)}${(b.items || [{ n: b.job, a: b.total }]).map((i) => kv(i.n, rs(i.a))).join("")}${kv("Total", rs(b.total), "tot")}${kv("Mila", rs(b.paid), "g")}${b.total > b.paid ? kv("Baaki", rs(b.total - b.paid), "r") : ""}
-  <div class="stamp ${done ? "g" : "r"}">${done ? "PAID" : "BAAKI " + rs(b.total - b.paid)}</div></section>
+  <div class="stamp ${done ? "g" : "r"}">${done ? "PAID" : "BAAKI " + rs(b.total - b.paid)}</div></section>${qrCodeBlock(Math.max(0,b.total-b.paid),true)}
   <section class=card><h3>Grahak ka WhatsApp number</h3><input class=inp type=tel inputmode=numeric maxlength=13 placeholder="10 digit number" value="${esc((b.phone || "").replace(/^91/, ""))}" oninput="setPhone(this.value)"><small class=mut>Number nahi doge to WhatsApp me contact khud chunna padega.</small></section>
   <button class="btn grn" onclick="wa()">${ic.send} WhatsApp pe bhejo</button><div class=two><button class="btn out" onclick="shareBill()">Share</button><button class="btn out" onclick="copyBill()">Copy</button></div>
   <button class="btn out" onclick="window.print()">${ic.dl} PDF download</button><button class="btn ghost" onclick="go('home')">Naya bill</button></div>`
@@ -728,9 +856,14 @@ function copyBill() {
     .then(() => alert("Bill ka message copy ho gaya"));
 }
 function remind(n) {
+  if (!D.bills.some((b) => b.name === n && !b.cancelled)) return;
+  return go("reminder", { customer: n });
+}
+function sendReminder(n) {
   const b = D.bills.find((x) => x.name == n && !x.cancelled);
   if (!b) return;
-  const details = `${D.shop}${D.owner ? " · " + D.owner : ""}${D.upi ? " · UPI: " + D.upi : ""}`;
+  const amount = pend(n), payLink = UPI.paymentUrl({upi:D.upi,shop:D.shop,amount});
+  const details = `${D.shop}${D.owner ? " · " + D.owner : ""}${D.upi ? " · UPI: " + D.upi : ""}${payLink ? " · Pay: " + payLink : ""}`;
   window.open(
     `https://wa.me/${b.phone}?text=${encodeURIComponent(`Namaste ${n}, ${rs(pend(n))} baaki hai. Kripya jaldi bhej dein. Dhanyavad – ${details}`)}`,
     "_blank",
@@ -794,7 +927,7 @@ function vKhata() {
   if (!D.bills.length)
     return (
       head("Khata", "Kisse kitna baaki") +
-      `<div class=narrow><section class="card empty"><p><b>Khata khali hai</b></p><small>Pehla bill banao. Grahak aur unka baaki yahan dikhega.</small><button class="btn" onclick="go('home')">Bill banao</button></section></div>`
+      `<div class=narrow><section class="card empty">${emptyIllustration("ledger")}<p><b>Khata khali hai</b></p><small>Pehla bill banao. Grahak aur unka baaki yahan dikhega.</small><button class="btn" onclick="go('home')">Bill banao</button></section></div>`
     );
   return (
     head("Khata", "Grahak par dabao, bill dekho aur badlo") +
@@ -812,7 +945,7 @@ function vCust() {
     bs = D.bills.filter((b) => b.name == n).sort((a, b) => b.ts - a.ts),
     active = bs.filter((b) => !b.cancelled), q = pend(n), billed = active.reduce((s, b) => s + b.total, 0), received = active.reduce((s, b) => s + b.paid, 0), phone = (bs.find((b) => b.phone) || {}).phone || "";
   return `<header class=top><div><small>Khata · Customer profile</small><h1>${esc(n)}</h1></div><button class=pillb onclick="go('khata')">‹ Wapas</button></header><div class=narrow><section class=card><label>Phone number</label><input class=inp type=tel inputmode=numeric value="${esc(phone.replace(/^91/, ""))}" onchange="setCustomerPhone(${jsArg(n)},this.value)"></section><section class=card>${kv("Total billed", rs(billed))}${kv("Received", rs(received), "g")}${kv("Pending", rs(q), "r")}</section>
-  ${q ? `<div class=two><button class="btn out sm" onclick="remind(${jsArg(n)})">Yaad dilao</button><button class="btn grn sm" onclick="paid(${jsArg(n)})">Sab clear karo</button></div>` : ""}
+  ${q ? `<div class=two><button class="btn out sm" onclick="remind(${jsArg(n)})">${ic.whatsapp} Yaad dilao</button><button class="btn grn sm" onclick="paid(${jsArg(n)})">${ic.check} Sab clear karo</button></div>` : ""}${qrCodeBlock(q,true)}
   ${bs
     .map(
       (
@@ -824,10 +957,11 @@ function vCust() {
   <button class="btn out" onclick="statement(${jsArg(n)})">WhatsApp pe hisab bhejo</button><button class=btn onclick="go('home')">+ Naya bill</button></div>`;
 }
 function vKamai() {
-  const m = new Date().getMonth(),
-    bs = D.bills.filter((b) => !b.cancelled && new Date(b.ts).getMonth() == m);
+  const today = Stats.earnedToday(D.bills), week = Stats.earnedWeek(D.bills), month = Stats.earnedMonth(D.bills), pending = Stats.pendingTotal(D.bills), billedToday = Stats.billedToday(D.bills);
+  const start = new Date(new Date().getFullYear(), new Date().getMonth(), 1).getTime(),
+    bs = D.bills.filter((b) => !b.cancelled && b.ts >= start && b.ts <= Date.now());
   const tb = bs.reduce((s, b) => s + b.total, 0),
-    tc = recv(MONTH());
+    tc = month;
     const top = names()
     .map((n) => [
       n,
@@ -835,8 +969,10 @@ function vKamai() {
     ])
     .sort((a, b) => b[1] - a[1])
     .slice(0, 3);
-  const t = (l, v, c) =>
-    `<div class=tile><small>${l}</small><b class="${c || ""}">${v}</b></div>`;
+  const t = (l, v, c) => {
+    const amount = /^₹/.test(String(v)) ? Number(String(v).replace(/[₹,]/g, "")) : null;
+    return `<div class=tile><small>${esc(l)}</small>${amount === null ? `<b class="${esc(c || "")}">${esc(v)}</b>` : countValue(amount,c)}</div>`;
+  };
   return (
     head(
       "Kamai Passbook",
@@ -845,8 +981,8 @@ function vKamai() {
         year: "numeric",
       }),
     ) +
-    `<div class=narrow><section class=card><h3>${esc(D.shop)} · Income statement</h3><div class=tiles>${t("Total bill", rs(tb))}${t("Mila", rs(tc), "g")}${t("Baaki", rs(tb - tc), "r")}${t("Kaam", bs.length)}${t("Is hafte mila", rs(recv(WEEK())), "g")}</div></section>
-  <section class=card><h3>Kiske baaki hai</h3>${owers().map((n) => kv(n, rs(pend(n)))).join("") || "<small>Sab paid</small>"}</section>
+    `<div class=narrow><section class=card><h3>${esc(D.shop)} · Income statement</h3><div class=tiles>${t("Aaj mila", rs(today), "g")}${t("Aaj bill", rs(billedToday))}${t("Is hafte", rs(week), "g")}${t("Is mahine", rs(month), "g")}${t("Total baaki", rs(pending), "r")}${t("Mahine ke bill", rs(tb))}${t("Mahine ka kaam", bs.length)}</div></section>
+  <section class=card><h3>Kiske baaki hai</h3>${Stats.owers(D.bills).map((o) => kv(o.name, rs(o.amount))).join("") || "<small>Sab paid</small>"}</section>
   <section class=card><h3>Top grahak</h3>${top.map((x) => kv(x[0], rs(x[1]))).join("")}</section><button class="btn out" onclick="window.print()">${ic.dl} Income statement PDF</button></div>`
   );
 }
@@ -900,11 +1036,26 @@ const TRADE_TERMS = [
 ];
 const keyterms = () => [...new Set([...names(), ...TRADE_TERMS])].slice(0, 50);
 function mic() {
-  if (S.live) return stopMic();
+  if (S.live) {
+    if (S.micMode === "cloud") {
+      S.stopping = true;
+      if (window.CLOUDREC) CLOUDREC.stop();
+      draw();
+      return;
+    }
+    const phrase = heard;
+    stopMic();
+    S.live = 0; S.liveSince = 0; stopMicClock();
+    return phrase.length >= 4 ? handle(phrase) : draw();
+  }
+  S.stopping = false;
   (window.CLOUD_STT ? micCloud : micBrowser)();
 }
 async function micCloud() {
   S.live = 1;
+  S.micMode = "cloud";
+  S.liveSince = Date.now();
+  startMicClock();
   S.msg = "";
   draw();
   try {
@@ -916,6 +1067,9 @@ async function micCloud() {
     });
     const { blob, spoke } = await CLOUDREC.done;
     S.live = 0;
+    S.liveSince = 0;
+    S.stopping = false;
+    stopMicClock();
     if (!spoke) {
       S.msg = "Kuch sunai nahi diya. Mic ke paas bolo, phir dobara dabao.";
       return draw();
@@ -940,6 +1094,9 @@ async function micCloud() {
     handle(j.transcript);
   } catch (e) {
     S.live = 0;
+    S.liveSince = 0;
+    S.stopping = false;
+    stopMicClock();
     S.msg =
       ERR[e.name == "NotAllowedError" ? "not-allowed" : ""] ||
       "Cloud voice nahi chali (" +
